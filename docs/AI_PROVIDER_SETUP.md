@@ -2,6 +2,10 @@
 
 Phase 7 providers are disabled by default. These instructions require manual approval and verification before `AI_ENABLED=true`.
 
+## Phase 7 closure state
+
+As of 3 Dec 2026, `AI_ENABLED=false` in the local environment. The local workspace has no `SUPABASE_SERVICE_ROLE_KEY`; provider credentials, if present in ignored local environment files, were not read or used during closure verification. The configured Supabase endpoint could not be confirmed as CrimPrep-AI-Testing without exposing or relying on unverified project identity, so no remote API or database requests were made. External providers remain unactivated.
+
 ## Groq primary adapter
 
 The implementation uses Groq's official OpenAI-compatible endpoint:

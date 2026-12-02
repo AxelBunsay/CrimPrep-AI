@@ -57,6 +57,16 @@ describe("database migration security", () => {
     expect(aiMigration).toContain("make_interval(mins => c.window_minutes)");
   });
 
+  it("uses END IF for PLpgSQL conditionals and END for function boundaries", () => {
+    const migrationLines = aiMigration.split(/\r?\n/);
+    for (const line of migrationLines) {
+      const stripped = line.trim();
+      if (/^if\s+.+\bthen\b.*\bend;$/.test(stripped) && !/^if\s+tg_op/.test(stripped)) {
+        throw new Error(`Invalid one-line IF closure: ${stripped}`);
+      }
+    }
+  });
+
   it("prevents direct ready transitions and requires exact settlement matches", () => {
     expect(aiMigration).toContain("p_status = 'ready'");
     expect(aiMigration).toContain("and job_id = p_job_id");
@@ -85,6 +95,23 @@ describe("database migration security", () => {
   it("prevents duplicate active job reservations", () => {
     expect(aiMigration).toContain("ai_usage_active_job_reservation_idx");
     expect(aiMigration).toContain("where job_id = p_job_id and status = 'reserved'");
+  });
+
+  it("validates individual PDF source chunks and cache fingerprints", () => {
+    expect(aiMigration).toContain("c.id = any(coalesce(new.source_chunk_ids, '{}'))");
+    expect(aiMigration).toContain("p_source_fingerprint is distinct from j.source_fingerprint");
+    expect(aiMigration).toContain("jsonb_typeof(p_response_payload->'objectiveCount')");
+  });
+
+  it("uses immutable provider attempt accounting", () => {
+    expect(aiMigration).toContain("attempt_status text not null");
+    if (aiMigration.includes("on conflict (attempt_id) do update")) {
+      throw new Error("Provider attempt accounting must not use a no-op conflict update.");
+    }
+  });
+
+  it("requires eligible generation-job statuses for reservations", () => {
+    expect(aiMigration).toContain("j.status in ('queued', 'generating')");
   });
 
   it("prevents cache answer-key fields", () => {

@@ -2,7 +2,7 @@
 
 ## Safety Gate
 
-Use only a separate Supabase test project. Do not use production credentials or the production database. Keep `AI_ENABLED=false` and do not create a Groq, Cloudflare, OpenRouter, or Ollama live configuration. Do not run migration 004 against a live project.
+Use only a positively identified separate Supabase test project. Do not use production credentials or the production database. Keep `AI_ENABLED=false` and do not create a Groq, Cloudflare, OpenRouter, or Ollama live configuration. Do not run migration 004 against a live project.
 
 ## Preflight
 
@@ -10,8 +10,16 @@ Use only a separate Supabase test project. Do not use production credentials or 
 2. Apply migrations 001, 002, 003, and 004 only through the Supabase SQL editor or approved test migration runner.
 3. Confirm migration 004 is not applied to the production project.
 4. Create two test users, `owner-a@example.test` and `owner-b@example.test`.
-5. Set `.env.local` to test-project values only.
-6. Leave `AI_ENABLED=false` and `SUPABASE_SERVICE_ROLE_KEY` absent unless a test server process is explicitly used.
+5. Supply `PHASE7_TEST_*` values only to the isolated runner process; never reuse production values.
+6. Keep `AI_ENABLED=false`. The mock path requires `AI_TEST_MOCK_ENABLED=true`, `PLAYWRIGHT_TEST=true`, the exact allowed project ref, and a server-only service key, and is forbidden when `NODE_ENV=production`.
+
+## Automated Runners
+
+`node tests/integration/concurrent-quota.mjs` sends simultaneous quota RPC requests through independently created Supabase clients. It validates the fixed project ref before constructing a client, creates unique test users and records, restores quota settings, and deletes only users it created. Required process variables are `PHASE7_TEST_SUPABASE_URL`, `PHASE7_TEST_SERVICE_ROLE_KEY`, and `AI_ENABLED=false`.
+
+`npm run test:e2e:phase7` starts a separate local Next server on port 3101 only when all test prerequisites are present and the URL matches the fixed CrimPrep-AI-Testing ref. It passes the service key only to the server process. Required variables also include `PHASE7_E2E_ENABLED=true`, `PHASE7_TEST_PUBLISHABLE_KEY`, owner A/B email and password variables, `AI_TEST_MOCK_ENABLED=true`, `PLAYWRIGHT_TEST=true`, and `AI_TEST_ALLOWED_PROJECT_REF=wuotozejmcgnqclsdufx`.
+
+Run the e2e scenarios in separate server runs by setting `PHASE7_TEST_MOCK_SCENARIO` to `success`, `failure`, or `timeout`. For timeout, set `PHASE7_TEST_TIMEOUT_MS` to a short limit. The mock fixture is injected by the server action only after authentication, test-project validation, and server-role configuration; no form field or request parameter can enable it.
 
 ## Migration 003 Verification
 
@@ -95,7 +103,7 @@ Expected:
 
 ## Mock Provider Lifecycle
 
-Use `tests/integration/mock-provider.ts` only with `NODE_ENV=test` or `PLAYWRIGHT_TEST=true`. It must fail closed otherwise.
+`tests/integration/mock-provider.ts` is a deterministic provider fixture guarded by the server-only test gate. It uses actual selected source chunks and configured question counts, performs no network access, and cannot activate in production or against another project. It is not a fallback for real providers.
 
 A deterministic mock run should:
 
@@ -173,4 +181,6 @@ To fully discard the test environment, delete the isolated Supabase test project
 
 ## Actual Execution Evidence
 
-No live integration execution is available in this workspace: `psql`, Docker, Podman, and PostgreSQL are unavailable. The SQL script is executable only after migration application in an isolated test project.
+The project owner reports that migrations 001–004 were applied in the isolated CrimPrep-AI-Testing project and that 33 structural SQL assertions plus 24 live PostgreSQL behavioral tests passed. Those results are user-reported evidence and were not independently reproduced during the current workspace session.
+
+Current workspace verification (3 Dec 2026): local lint, typecheck, unit tests, production build, Playwright smoke tests, audit, and diff checks are run separately and reported in the session result. The concurrent runner and gated E2E suite are implemented, but live database concurrency and Review Studio generation were not run here: no `PHASE7_TEST_*` URL/key or owner credentials are present; the `.env` endpoint does not match the authorized ref; and `psql`, Docker, Podman, and the Supabase CLI are unavailable. Both runners fail closed on missing/mismatched prerequisites. No remote requests were sent.

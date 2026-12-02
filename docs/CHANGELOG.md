@@ -36,6 +36,15 @@
 - Added Review Studio format cards, live configuration summary, Generate Review action, and confirmation route.
 - Kept all providers disabled by default and added mocked-only automated coverage.
 
+## Phase 7 - Integration Closure (3 Dec 2026)
+
+- Corrected PL/pgSQL conditional closures in migration 004 and its integration assertion helper.
+- Added Phase 7.5 PRC Table of Specifications integration to the roadmap as proposed-only; official PRC references remain unverified and no TOS data was imported.
+- The user reports 33 PostgreSQL structural assertions and 24 PostgreSQL behavioral tests passed in CrimPrep-AI-Testing. This workspace did not independently rerun those live tests because the configured remote project could not be positively identified and no server-only service-role key was configured.
+- Local unit, build, and browser validation results are recorded in the Phase 7 integration testing guide; live provider use remains disabled.
+- Added a server-side test-only mock injection gate bound to the exact test project ref, isolated concurrent quota runner, and separately gated authenticated Review Studio Playwright suite.
+- Fixed omitted quiz/essay count form values and linked extracted PDF/text chunks to selected chapter ranges for source coverage tests.
+
 ## Phase 5 - Dashboard UI Refinement
 
 - Added a reusable authenticated application shell with desktop sidebar and mobile navigation.

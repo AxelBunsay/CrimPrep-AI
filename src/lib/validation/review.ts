@@ -55,3 +55,25 @@ export const reviewSchema = z.object({
   if (value.pdfPageStart && value.pdfPageEnd && value.pdfPageStart > value.pdfPageEnd) ctx.addIssue({ code: "custom", path: ["pdfPageEnd"], message: "PDF end page must be greater than or equal to start page." });
   if (value.timed && !value.timeLimitMinutes) ctx.addIssue({ code: "custom", path: ["timeLimitMinutes"], message: "Timed reviews require a time limit." });
 });
+
+export function parseReviewFormData(formData: FormData) {
+  const format = String(formData.get("format") ?? "");
+  return reviewSchema.safeParse({
+    title: formData.get("title"),
+    format,
+    objectiveTypes: format === "essay" ? [] : formData.getAll("objectiveType"),
+    objectiveCount: format === "essay" ? 0 : formData.get("objectiveCount") ?? 0,
+    essayCount: format === "quiz" ? 0 : formData.get("essayCount") ?? 0,
+    difficulty: formData.get("difficulty"),
+    timed: formData.get("timed") === "on",
+    timeLimitMinutes: formData.get("timeLimitMinutes") || undefined,
+    language: formData.get("language"),
+    personalNotes: formData.get("personalNotes") ?? undefined,
+    subjectIds: formData.getAll("subjectId").map(String).filter(Boolean),
+    materialIds: formData.getAll("materialId").map(String).filter(Boolean),
+    sectionIds: formData.getAll("sectionId").map(String).filter(Boolean),
+    topicIds: formData.getAll("topicId").map(String).filter(Boolean),
+    pdfPageStart: formData.get("pdfPageStart") || undefined,
+    pdfPageEnd: formData.get("pdfPageEnd") || undefined,
+  });
+}

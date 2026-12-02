@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:phase7": "playwright test --config playwright.phase7.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -23,6 +23,10 @@ Authentication uses cookie-based Supabase SSR utilities, Next.js Server Actions,
 
 Phase 7 adds a server-only generation action and `/review/[id]` confirmation route. Provider calls never originate in client code. Generation persists jobs and questions, while protected answer payloads have no authenticated `SELECT` grant.
 
+Phase 7 closure is conditional on isolated database integration: live results reported by the project owner are recorded separately from local checks. The local workspace did not connect to Supabase during the 3 Dec 2026 closure pass because the configured endpoint could not be verified as the named test project and the server-only service key was absent. `AI_ENABLED` remains false.
+
+Test-only generation injection is restricted to non-production Playwright runs, the fixed CrimPrep-AI-Testing project ref, explicit server environment flags, and a server-only service key. It is not enabled by client form data and is never used as a provider fallback.
+
 ## Future essay assessment
 
 Essay evaluation remains unimplemented. The planned AI-assisted rubric is conceptual accuracy 40%, completeness 30%, critical reasoning 20%, and clarity/organization 10%. Feedback must be formative, source-grounded, and explicitly labeled AI-assisted.

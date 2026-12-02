@@ -89,6 +89,7 @@ create table if not exists public.ai_provider_usage (
   attempt_id uuid,
   usage_units integer not null default 0 check (usage_units >= 0),
   usage_unit text not null,
+  attempt_status text not null check (attempt_status in ('attempted', 'settled', 'failed')),
   period_start timestamptz not null,
   period_end timestamptz not null,
   created_at timestamptz not null default timezone('utc', now()),
@@ -167,10 +168,10 @@ begin
   select * into j from public.ai_generation_jobs where id = new.job_id;
   if j.id is null or j.owner_id is distinct from new.owner_id or j.review_session_id is distinct from new.review_session_id then
     raise exception 'Question ownership or review-session relationship is invalid';
-  end;
+  end if;
   if not exists (select 1 from public.review_sessions r where r.id = new.review_session_id and r.owner_id = new.owner_id) then
     raise exception 'Question review session is not owner-isolated';
-  end;
+  end if;
   if exists (
     select 1
     from unnest(new.source_chunk_ids) chunk_id
@@ -178,7 +179,7 @@ begin
     where c.id is null or c.owner_id is distinct from new.owner_id or not (chunk_id = any(j.allowed_source_chunk_ids))
   ) then
     raise exception 'Question source chunks are invalid or not allowed by the job';
-  end;
+  end if;
   if cardinality(coalesce(new.pdf_pages, '{}')) > 0 and exists (
     select 1
     from unnest(coalesce(new.pdf_pages, '{}')) page_number
@@ -190,7 +191,7 @@ begin
         where c.owner_id = new.owner_id
           and m.owner_id = new.owner_id
           and m.material_type = 'pdf'
-          and c.id = any(j.allowed_source_chunk_ids)
+          and c.id = any(coalesce(new.source_chunk_ids, '{}'))
           and c.pdf_page_start is not null
           and c.pdf_page_end is not null
           and page_number >= c.pdf_page_start
@@ -198,7 +199,7 @@ begin
       )
   ) then
     raise exception 'Question PDF page references are invalid or outside allowed source chunks';
-  end;
+  end if;
   return new;
 end;
 $$;
@@ -217,10 +218,10 @@ declare
   p_owner uuid;
 begin
   p_owner := coalesce(auth.uid(), null);
-  if tg_op = 'DELETE' then p_owner := coalesce(old.owner_id, p_owner); else p_owner := coalesce(new.owner_id, p_owner); end;
+  if tg_op = 'DELETE' then p_owner := coalesce(old.owner_id, p_owner); else p_owner := coalesce(new.owner_id, p_owner); end if;
   if p_owner is not null then
     delete from public.ai_cache c where c.owner_id = p_owner;
-  end;
+  end if;
   return coalesce(new, old);
 end;
 $$;
@@ -252,24 +253,24 @@ as $$
 declare
   job_id uuid;
 begin
-  if auth.role() is distinct from 'service_role' then raise exception 'Trusted server role required'; end;
-  if p_owner is null then raise exception 'Owner required'; end;
-  if p_format not in ('quiz', 'essay', 'mixed') then raise exception 'Invalid review format'; end;
+  if auth.role() is distinct from 'service_role' then raise exception 'Trusted server role required'; end if;
+  if p_owner is null then raise exception 'Owner required'; end if;
+  if p_format not in ('quiz', 'essay', 'mixed') then raise exception 'Invalid review format'; end if;
   if (p_format = 'quiz' and (p_objective_count < 1 or p_essay_count <> 0))
     or (p_format = 'essay' and (p_objective_count <> 0 or p_essay_count < 1))
     or (p_format = 'mixed' and (p_objective_count < 1 or p_essay_count < 1)) then
     raise exception 'Invalid question counts for review format';
-  end;
+  end if;
   if not exists (select 1 from public.review_sessions r where r.id = p_review_session_id and r.owner_id = p_owner) then
     raise exception 'Review session is not owned by the authenticated user';
-  end;
+  end if;
   if exists (
     select 1 from unnest(p_allowed_source_chunk_ids) chunk_id
     left join public.material_chunks c on c.id = chunk_id
     where c.id is null or c.owner_id is distinct from p_owner
   ) then
     raise exception 'Source chunks are not owned by the authenticated user';
-  end;
+  end if;
   insert into public.ai_generation_jobs(
     owner_id, review_session_id, status, format, objective_count, essay_count,
     difficulty, language, source_fingerprint, configuration_fingerprint,
@@ -282,7 +283,7 @@ begin
   return job_id;
 exception when unique_violation then
   raise exception 'Duplicate generation job already exists';
-end;
+  end if;
 $$;
 revoke execute on function public.create_ai_generation_job(uuid,uuid,text,integer,integer,text,text,text,text,uuid[],text) from public, anon, authenticated;
 -- Mutations execute only through a server/service-role context, never from authenticated clients.
@@ -304,11 +305,11 @@ begin
   if auth.role() is distinct from 'service_role' or p_owner is null or p_job_id is null then
     return query select attempt, false;
     return;
-  end;
+  end if;
   select * into c from public.ai_quota_config where id = true;
   if c.id is null then
     c.app_limit := 20; c.user_limit := 5; c.window_minutes := 60; c.reservation_timeout_minutes := 10;
-  end;
+  end if;
   window_start := timezone('utc', clock_timestamp()) - make_interval(mins => c.window_minutes);
   timeout_minutes := c.reservation_timeout_minutes;
 
@@ -335,12 +336,12 @@ begin
   if app_count >= c.app_limit or user_count >= c.user_limit then
     return query select attempt, false;
     return;
-  end;
+  end if;
 
-  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner) then
+  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner and j.status in ('queued', 'generating')) then
     return query select attempt, false;
     return;
-  end;
+  end if;
 
   if exists (
     select 1 from public.ai_usage_logs
@@ -348,13 +349,13 @@ begin
   ) then
     return query select attempt, false;
     return;
-  end;
+  end if;
 
   insert into public.ai_usage_logs(owner_id, job_id, provider, status, attempt_id, request_units, reserved_until)
   values (p_owner, p_job_id, 'pending', 'reserved', attempt, 1,
     timezone('utc', clock_timestamp()) + make_interval(mins => timeout_minutes));
   return query select attempt, true;
-end;
+  end if;
 $$;
 revoke execute on function public.reserve_ai_quota(uuid,uuid) from public, anon, authenticated;
 
@@ -375,10 +376,10 @@ as $$
 declare
   row public.ai_usage_logs%rowtype;
 begin
-  if auth.role() is distinct from 'service_role' or p_owner is null then return false; end;
-  if p_status not in ('settled', 'failed', 'rejected', 'abandoned') then return false; end;
-  if p_usage_units < 0 then return false; end;
-  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner) then return false; end;
+  if auth.role() is distinct from 'service_role' or p_owner is null then return false; end if;
+  if p_status not in ('settled', 'failed', 'rejected', 'abandoned') then return false; end if;
+  if p_usage_units < 0 then return false; end if;
+  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner) then return false; end if;
 
   select * into row
   from public.ai_usage_logs
@@ -392,7 +393,11 @@ begin
       or coalesce(provider_usage->>'dispatched', 'false') = 'true'
     )
   for update;
-  if row.id is null then return false; end;
+  if row.id is null then return false; end if;
+  if p_status in ('rejected', 'abandoned')
+    and coalesce(row.provider_usage->>'dispatched', 'false') = 'true' then
+    return false;
+  end if;
 
   update public.ai_usage_logs
   set status = p_status,
@@ -407,7 +412,7 @@ begin
   -- Settlement changes only the generation-session reservation and must not create
   -- an additional provider usage row.
   return true;
-end;
+  end if;
 $$;
 revoke execute on function public.settle_ai_usage(uuid,uuid,uuid,text,text,text,integer,text) from public, anon, authenticated;
 
@@ -429,9 +434,9 @@ as $$
 declare
   row public.ai_usage_logs%rowtype;
 begin
-  if auth.role() is distinct from 'service_role' or p_owner is null then return false; end;
-  if p_status not in ('attempted', 'settled', 'failed') or p_usage_units < 0 then return false; end;
-  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner) then return false; end;
+  if auth.role() is distinct from 'service_role' or p_owner is null then return false; end if;
+  if p_status not in ('attempted', 'settled', 'failed') or p_usage_units < 0 then return false; end if;
+  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner) then return false; end if;
 
   select * into row
   from public.ai_usage_logs
@@ -440,12 +445,12 @@ begin
     and job_id = p_job_id
     and status = 'reserved'
   for update;
-  if row.id is null then return false; end;
+  if row.id is null then return false; end if;
   if row.reserved_until is not null
     and row.reserved_until < timezone('utc', clock_timestamp())
     and coalesce(row.provider_usage->>'dispatched', 'false') <> 'true' then
     return false;
-  end;
+  end if;
 
   if exists (
     select 1 from public.ai_provider_usage
@@ -454,24 +459,31 @@ begin
            or provider is distinct from p_provider or model is distinct from p_model)
   ) then
     return false;
-  end;
+  end if;
+
+  if exists (select 1 from public.ai_provider_usage where attempt_id = p_attempt_id) then
+    if p_status = 'attempted' then return true; end if;
+    update public.ai_provider_usage
+    set attempt_status = p_status,
+        usage_units = p_usage_units,
+        usage_unit = p_usage_unit,
+        period_end = timezone('utc', clock_timestamp())
+    where attempt_id = p_attempt_id
+      and owner_id = p_owner
+      and job_id = p_job_id
+      and provider = p_provider
+      and model = p_model;
+    return found;
+  end if;
 
   update public.ai_usage_logs
   set provider_usage = jsonb_set(coalesce(provider_usage, '{}'::jsonb), '{dispatched}', 'true'::jsonb)
   where attempt_id = p_reservation_attempt_id and owner_id = p_owner and job_id = p_job_id;
-  insert into public.ai_provider_usage(owner_id, job_id, attempt_id, provider, model, usage_units, usage_unit, period_start, period_end)
+  insert into public.ai_provider_usage(owner_id, job_id, attempt_id, provider, model, usage_units, usage_unit, attempt_status, period_start, period_end)
   values (p_owner, p_job_id, p_attempt_id, p_provider, p_model, p_usage_units, p_usage_unit,
-    timezone('utc', clock_timestamp()) - interval '1 hour', timezone('utc', clock_timestamp()))
-  on conflict (attempt_id) do update
-  set usage_units = public.ai_provider_usage.usage_units,
-      usage_unit = public.ai_provider_usage.usage_unit,
-      period_end = public.ai_provider_usage.period_end
-  where public.ai_provider_usage.owner_id = p_owner
-    and public.ai_provider_usage.job_id = p_job_id
-    and public.ai_provider_usage.provider = p_provider
-    and public.ai_provider_usage.model = p_model;
+    p_status, timezone('utc', clock_timestamp()) - interval '1 hour', timezone('utc', clock_timestamp()));
   return true;
-end;
+  end if;
 $$;
 revoke execute on function public.record_ai_provider_attempt(uuid,uuid,uuid,uuid,text,text,text,integer,text) from public, anon, authenticated;
 
@@ -496,13 +508,13 @@ declare
   source_ids uuid[];
   pdf_ids integer[];
 begin
-  if auth.role() is distinct from 'service_role' or p_owner is null then return false; end;
+  if auth.role() is distinct from 'service_role' or p_owner is null then return false; end if;
   if p_objective_payloads is null or jsonb_typeof(p_objective_payloads) <> 'array'
     or p_essay_payloads is null or jsonb_typeof(p_essay_payloads) <> 'array'
     or p_answer_payloads is null or jsonb_typeof(p_answer_payloads) <> 'array'
     or p_essay_answer_payloads is null or jsonb_typeof(p_essay_answer_payloads) <> 'array' then
     raise exception 'Finalization payloads must be non-null JSON arrays';
-  end;
+  end if;
   if not exists (
     select 1 from public.ai_usage_logs u
     where u.owner_id = p_owner and u.job_id = p_job_id
@@ -514,42 +526,54 @@ begin
       )
   ) then
     raise exception 'Finalization requires a valid unexpired reservation';
-  end;
+  end if;
+  if not exists (
+    select 1 from public.ai_provider_usage p
+    join public.ai_usage_logs u
+      on u.owner_id = p.owner_id and u.job_id = p.job_id
+    where p.owner_id = p_owner
+      and p.job_id = p_job_id
+      and p.attempt_status in ('settled', 'attempted')
+      and u.status = 'reserved'
+      and coalesce(u.provider_usage->>'dispatched', 'false') = 'true'
+  ) then
+    raise exception 'Finalization requires matching provider-dispatch evidence';
+  end if;
   select * into j from public.ai_generation_jobs where id = p_job_id and owner_id = p_owner for update;
-  if j.id is null or j.status not in ('generating', 'queued') then return false; end;
+  if j.id is null or j.status not in ('generating', 'queued') then return false; end if;
 
   if jsonb_array_length(p_objective_payloads) <> j.objective_count
     or jsonb_array_length(p_essay_payloads) <> j.essay_count
     or jsonb_array_length(p_answer_payloads) <> j.objective_count
     or jsonb_array_length(p_essay_answer_payloads) <> j.essay_count then
     raise exception 'Incomplete or invalid question set';
-  end;
-  if j.format = 'quiz' and j.essay_count <> 0 then raise exception 'Essay questions are not allowed in quiz format'; end;
-  if j.format = 'essay' and j.objective_count <> 0 then raise exception 'Objective questions are not allowed in essay format'; end;
+  end if;
+  if j.format = 'quiz' and j.essay_count <> 0 then raise exception 'Essay questions are not allowed in quiz format'; end if;
+  if j.format = 'essay' and j.objective_count <> 0 then raise exception 'Objective questions are not allowed in essay format'; end if;
 
   for item in select value from jsonb_array_elements(p_objective_payloads)
   loop
-    if item is null or jsonb_typeof(item) <> 'object' then raise exception 'Null objective payload elements are invalid'; end;
+    if item is null or jsonb_typeof(item) <> 'object' then raise exception 'Null objective payload elements are invalid'; end if;
     if item ? 'correctAnswer' or item ? 'acceptedAlternatives' or item ? 'explanation'
       or item ? 'expectedKeyConcepts' or item ? 'criteria' or item ? 'answerPayload' or item ? 'answer_payload' then
       raise exception 'Protected grading fields must not be stored in question payloads';
-    end;
+  end if;
     if coalesce(item->>'question_type', item->>'type') not in ('multiple_choice', 'true_false', 'identification', 'multiple_response', 'conceptual', 'situational') then
       raise exception 'Invalid objective question type';
-    end;
+  end if;
     if item->'sourceChunkIds' is null or jsonb_typeof(item->'sourceChunkIds') <> 'array' then
       raise exception 'Objective source references must be a JSON array';
-    end;
+  end if;
     if item->'pdfPages' is not null and jsonb_typeof(item->'pdfPages') <> 'array' then
       raise exception 'Objective PDF pages must be a JSON array';
-    end;
+  end if;
     if (select count(*) from jsonb_object_keys(item) k
         where k not in ('id', 'type', 'question_type', 'question', 'options', 'difficulty', 'subjectReference', 'topicReference', 'sourceChunkIds', 'pdfPages', 'flaggedAmbiguous')) > 0 then
       raise exception 'Objective question payload contains unexpected fields';
-    end;
+  end if;
     source_ids := array(select value::uuid from jsonb_array_elements_text(item->'sourceChunkIds'));
     pdf_ids := case when item->'pdfPages' is null then '{}'::integer[] else array(select value::integer from jsonb_array_elements_text(item->'pdfPages')) end;
-    if cardinality(source_ids) = 0 then raise exception 'Objective question has no source reference'; end;
+    if cardinality(source_ids) = 0 then raise exception 'Objective question has no source reference'; end if;
 
     question_id := gen_random_uuid();
     insert into public.generated_questions(
@@ -565,12 +589,12 @@ begin
 
     if p_answer_payloads->answer_index is null or jsonb_typeof(p_answer_payloads->answer_index) <> 'object' then
       raise exception 'Invalid protected objective answer payload';
-    end;
+  end if;
     if not (p_answer_payloads->answer_index ? 'correctAnswer')
       or jsonb_typeof(p_answer_payloads->answer_index->'correctAnswer') <> 'string'
       or btrim(p_answer_payloads->answer_index->>'correctAnswer') = '' then
       raise exception 'Objective answer payload requires a correct answer';
-    end;
+  end if;
     insert into public.generated_question_answers(owner_id, question_id, answer_payload)
     values (p_owner, question_id, p_answer_payloads->answer_index);
     answer_index := answer_index + 1;
@@ -578,24 +602,24 @@ begin
 
   for item in select value from jsonb_array_elements(p_essay_payloads)
   loop
-    if item is null or jsonb_typeof(item) <> 'object' then raise exception 'Null essay payload elements are invalid'; end;
+    if item is null or jsonb_typeof(item) <> 'object' then raise exception 'Null essay payload elements are invalid'; end if;
     if item ? 'correctAnswer' or item ? 'acceptedAlternatives' or item ? 'explanation'
       or item ? 'expectedKeyConcepts' or item ? 'criteria' or item ? 'answerPayload' or item ? 'answer_payload' then
       raise exception 'Protected grading fields must not be stored in essay payloads';
-    end;
+  end if;
     if item->'sourceChunkIds' is null or jsonb_typeof(item->'sourceChunkIds') <> 'array' then
       raise exception 'Essay source references must be a JSON array';
-    end;
+  end if;
     if item->'pdfPages' is not null and jsonb_typeof(item->'pdfPages') <> 'array' then
       raise exception 'Essay PDF pages must be a JSON array';
-    end;
+  end if;
     if (select count(*) from jsonb_object_keys(item) k
         where k not in ('id', 'prompt', 'difficulty', 'sourceChunkIds', 'pdfPages')) > 0 then
       raise exception 'Essay question payload contains unexpected fields';
-    end;
+  end if;
     source_ids := array(select value::uuid from jsonb_array_elements_text(item->'sourceChunkIds'));
     pdf_ids := case when item->'pdfPages' is null then '{}'::integer[] else array(select value::integer from jsonb_array_elements_text(item->'pdfPages')) end;
-    if cardinality(source_ids) = 0 then raise exception 'Essay question has no source reference'; end;
+    if cardinality(source_ids) = 0 then raise exception 'Essay question has no source reference'; end if;
 
     question_id := gen_random_uuid();
     insert into public.generated_questions(
@@ -609,7 +633,7 @@ begin
 
     if p_essay_answer_payloads->essay_answer_index is null or jsonb_typeof(p_essay_answer_payloads->essay_answer_index) <> 'object' then
       raise exception 'Invalid protected essay answer payload';
-    end;
+  end if;
     if not (p_essay_answer_payloads->essay_answer_index ? 'expectedKeyConcepts')
       or jsonb_typeof(p_essay_answer_payloads->essay_answer_index->'expectedKeyConcepts') <> 'array'
       or jsonb_array_length(p_essay_answer_payloads->essay_answer_index->'expectedKeyConcepts') < 1
@@ -617,7 +641,7 @@ begin
       or jsonb_typeof(p_essay_answer_payloads->essay_answer_index->'criteria') <> 'array'
       or jsonb_array_length(p_essay_answer_payloads->essay_answer_index->'criteria') < 1 then
       raise exception 'Essay answer payload requires key concepts and criteria';
-    end;
+  end if;
     insert into public.generated_question_answers(owner_id, question_id, answer_payload)
     values (p_owner, question_id, p_essay_answer_payloads->essay_answer_index);
     essay_answer_index := essay_answer_index + 1;
@@ -648,17 +672,17 @@ declare
 begin
   if auth.role() is distinct from 'service_role' or p_owner is null or p_status not in ('draft', 'queued', 'generating', 'failed', 'quota_exhausted', 'abandoned') then
     return false;
-  end;
+  end if;
   select status into current_status
   from public.ai_generation_jobs
   where id = p_job_id and owner_id = p_owner
   for update;
-  if current_status is null then return false; end;
-  if current_status in ('ready', 'failed', 'quota_exhausted', 'abandoned') and p_status <> current_status then return false; end;
-  if current_status = 'draft' and p_status not in ('queued', 'failed', 'abandoned') then return false; end;
-  if current_status = 'queued' and p_status not in ('generating', 'failed', 'quota_exhausted', 'abandoned') then return false; end;
-  if p_status = 'ready' then return false; end;
-  if current_status = 'generating' and p_status not in ('failed', 'abandoned') then return false; end;
+  if current_status is null then return false; end if;
+  if current_status in ('ready', 'failed', 'quota_exhausted', 'abandoned') and p_status <> current_status then return false; end if;
+  if current_status = 'draft' and p_status not in ('queued', 'failed', 'abandoned') then return false; end if;
+  if current_status = 'queued' and p_status not in ('generating', 'failed', 'quota_exhausted', 'abandoned') then return false; end if;
+  if p_status = 'ready' then return false; end if;
+  if current_status = 'generating' and p_status not in ('failed', 'abandoned') then return false; end if;
 
   update public.ai_generation_jobs
   set status = p_status,
@@ -688,8 +712,9 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+  j public.ai_generation_jobs%rowtype;
 begin
-  if auth.role() is distinct from 'service_role' or p_owner is null or p_ttl_minutes < 1 or p_ttl_minutes > 10080 then return false; end;
+  if auth.role() is distinct from 'service_role' or p_owner is null or p_ttl_minutes < 1 or p_ttl_minutes > 10080 then return false; end if;
   if p_response_payload is null or jsonb_typeof(p_response_payload) <> 'object'
     or p_response_payload ? 'correctAnswer' or p_response_payload ? 'acceptedAlternatives'
     or p_response_payload ? 'explanation' or p_response_payload ? 'expectedKeyConcepts'
@@ -698,10 +723,44 @@ begin
     or (select count(*) from jsonb_object_keys(p_response_payload) k
         where k not in ('objectiveCount', 'essayCount', 'sourceFingerprint', 'configurationFingerprint')) > 0 then
     raise exception 'Cache payload must use the strict public allowlist';
-  end;
-  if not exists (select 1 from public.ai_generation_jobs j where j.id = p_job_id and j.owner_id = p_owner and j.status = 'ready') then
-    return false;
-  end;
+  end if;
+  if p_response_payload ? 'objectiveCount'
+    and (jsonb_typeof(p_response_payload->'objectiveCount') <> 'number'
+         or (p_response_payload->>'objectiveCount')::integer < 0) then
+    raise exception 'Cache objectiveCount must be a non-negative integer';
+  end if;
+  if p_response_payload ? 'essayCount'
+    and (jsonb_typeof(p_response_payload->'essayCount') <> 'number'
+         or (p_response_payload->>'essayCount')::integer < 0) then
+    raise exception 'Cache essayCount must be a non-negative integer';
+  end if;
+  if p_response_payload ? 'sourceFingerprint'
+    and (jsonb_typeof(p_response_payload->'sourceFingerprint') <> 'string'
+         or btrim(p_response_payload->>'sourceFingerprint') = '') then
+    raise exception 'Cache sourceFingerprint must be a non-empty string';
+  end if;
+  if p_response_payload ? 'configurationFingerprint'
+    and (jsonb_typeof(p_response_payload->'configurationFingerprint') <> 'string'
+         or btrim(p_response_payload->>'configurationFingerprint') = '') then
+    raise exception 'Cache configurationFingerprint must be a non-empty string';
+  end if;
+
+  select * into j
+  from public.ai_generation_jobs
+  where id = p_job_id and owner_id = p_owner and status = 'ready';
+  if j.id is null then return false; end if;
+  if p_source_fingerprint is distinct from j.source_fingerprint
+    or p_configuration_fingerprint is distinct from j.configuration_fingerprint then
+    raise exception 'Cache fingerprints must match the associated ready job';
+  end if;
+  if p_response_payload ? 'sourceFingerprint'
+    and p_response_payload->>'sourceFingerprint' is distinct from j.source_fingerprint then
+    raise exception 'Cache sourceFingerprint conflicts with the ready job';
+  end if;
+  if p_response_payload ? 'configurationFingerprint'
+    and p_response_payload->>'configurationFingerprint' is distinct from j.configuration_fingerprint then
+    raise exception 'Cache configurationFingerprint conflicts with the ready job';
+  end if;
   insert into public.ai_cache(owner_id, source_fingerprint, configuration_fingerprint, job_id, response_payload, expires_at)
   values (p_owner, p_source_fingerprint, p_configuration_fingerprint, p_job_id, p_response_payload,
     timezone('utc', clock_timestamp()) + make_interval(mins => p_ttl_minutes));

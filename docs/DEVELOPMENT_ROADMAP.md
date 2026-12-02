@@ -25,7 +25,13 @@ AI generation remains disabled and is not part of Phase 6 completion.
 
 Implemented foundation: server-only provider interfaces, strict free-only defaults, Groq adapter, bounded fallback/circuit behavior, Zod output validation, source-grounded context assembly, generation jobs, protected answer storage, owner-isolated cache/usage tables, and Review Studio generation controls.
 
-Not live-verified: Groq account eligibility, current model availability, quotas, terms, privacy, Cloudflare, OpenRouter, Ollama connectivity, or remote migration execution.
+Closure status (3 Dec 2026): source and local automated validation are complete. This closure run passed 73 unit tests, 7 standard Playwright smoke tests, lint, typecheck, production build, and audit (zero vulnerabilities). The isolated Phase 7 Playwright suite skipped all 5 scenarios because credentials/project identity were unavailable. The project owner previously reported 33 PostgreSQL structural assertions and 24 PostgreSQL behavioral checks passed in CrimPrep-AI-Testing; those were not independently rerun here.
+
+Remaining production gates: execute `tests/integration/concurrent-quota.mjs` and `npm run test:e2e:phase7` with the exact isolated-project environment and server-only test credentials; verify current provider models, free-tier eligibility, privacy terms, and quotas. Live AI remains disabled. PDF page chunks are linked to matching chapter ranges, and text chunks can be associated with a selected text chapter.
+
+## Phase 7.5: PRC Table of Specifications Integration (proposed)
+
+Proposed scope only; no implementation has started. Verify official PRC source documents and publication dates before importing specifications. Candidate work includes versioned official examination blueprints for six criminology subject areas, weighted coverage, competency/topic mapping, TOS-aligned question generation, weighted mock examinations, competency-level performance tracking, and integration with existing custom review coverage. Do not treat unofficial or unverified blueprints as authoritative.
 
 Learning Mode, Exam Mode, Smart Review, and essay scoring remain proposed for later phases.
 
