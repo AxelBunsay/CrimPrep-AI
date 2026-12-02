@@ -27,6 +27,15 @@
 - Added `/subjects`, `/library`, and `/review` server-protected routes.
 - Added draft review configuration, page-range validation, editing/resume/deletion controls, material editing, private PDF processing, and truthful AI-unavailable messaging.
 
+## Phase 7 - AI Intelligence Engine Foundation
+
+- Added server-only provider configuration and a Groq-compatible adapter.
+- Added Zod-validated generated objective and essay schemas.
+- Added bounded source retrieval, duplicate removal, exact source-reference checks, generation status, quota reservation, cache, and usage records.
+- Added protected answer-key storage with no authenticated direct `SELECT` grant.
+- Added Review Studio format cards, live configuration summary, Generate Review action, and confirmation route.
+- Kept all providers disabled by default and added mocked-only automated coverage.
+
 ## Phase 5 - Dashboard UI Refinement
 
 - Added a reusable authenticated application shell with desktop sidebar and mobile navigation.

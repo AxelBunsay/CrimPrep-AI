@@ -1,0 +1,102 @@
+import { AiProviderError, GroqProvider, VerifiedDisabledProvider } from "./provider-adapters";
+import type { AiProvider, AiRequest, AiResponse, AiConfiguration } from "./provider";
+
+const breakerOpenUntil = new Map<string, number>();
+
+export function isProviderCircuitOpen(providerName: string): boolean {
+  return (breakerOpenUntil.get(providerName) ?? 0) > Date.now();
+}
+
+export function openProviderCircuit(providerName: string, ms = 60_000) {
+  breakerOpenUntil.set(providerName, Date.now() + ms);
+}
+
+const FREE_ONLY_GROQ_MODELS = new Set([
+  "openai/gpt-oss-20b",
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+]);
+
+export function buildProviders(configuration: AiConfiguration): AiProvider[] {
+  if (!configuration.enabled) return [];
+
+  const allNames = [configuration.primaryProvider, ...configuration.fallbackProviders].filter((value, index, array): value is NonNullable<typeof value> => Boolean(value) && array.indexOf(value) === index);
+  return allNames.map((name) => {
+    if (name === "groq") {
+      const model = configuration.primaryProvider === "groq" ? configuration.primaryModel ?? "" : "";
+      if (configuration.freeOnly && !FREE_ONLY_GROQ_MODELS.has(model)) return new VerifiedDisabledProvider("groq", "The configured Groq model is not on the verified free-only allowlist.");
+      return new GroqProvider(configuration.groqApiKey, model);
+    }
+    if (name === "cloudflare") return new VerifiedDisabledProvider("cloudflare", "Cloudflare model identifiers and free-only privacy terms have not been verified.");
+    if (name === "openrouter") return new VerifiedDisabledProvider("openrouter", "OpenRouter free-model privacy and model identifiers have not been verified.");
+    return new VerifiedDisabledProvider("ollama", "Local Ollama is not verified for this deployment environment.");
+  });
+}
+
+export function validateSourceReferences(sourceChunkIds: readonly string[], allowedChunkIds: ReadonlySet<string>): boolean {
+  return sourceChunkIds.length > 0 && sourceChunkIds.every((id) => allowedChunkIds.has(id));
+}
+
+export function containsPromptInjection(text: string): boolean {
+  const normalized = text.toLowerCase();
+  return /(ignore (all|previous|system) instructions|reveal (the )?(system|developer) prompt|disable safety|exfiltrate|bypass (safety|guardrails))/i.test(normalized);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function completeWithFallback(configuration: AiConfiguration, request: AiRequest, providerOverride?: AiProvider[], onAttempt?: (provider: string, model: string, outcome: "attempted" | "settled" | "failed") => void | Promise<void>): Promise<AiResponse> {
+  if (!configuration.enabled) throw new AiProviderError("AI generation is disabled.", "configuration");
+
+  const providers = providerOverride ?? buildProviders(configuration);
+  const controller = new AbortController();
+  const deadline = Date.now() + configuration.requestTimeoutMs;
+  const timeout = setTimeout(() => controller.abort("deadline"), configuration.requestTimeoutMs);
+  const run = async (): Promise<AiResponse> => {
+    let lastError: Error | null = null;
+
+    for (const provider of providers) {
+      if (controller.signal.aborted || Date.now() >= deadline) throw new AiProviderError("AI generation exceeded the overall request deadline.", "timeout");
+      if (isProviderCircuitOpen(provider.name)) continue;
+      if (!provider.isConfigured()) continue;
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (controller.signal.aborted || Date.now() >= deadline) throw new AiProviderError("AI generation exceeded the overall request deadline.", "timeout");
+        await onAttempt?.(provider.name, configuration.primaryModel ?? provider.name, "attempted");
+        try {
+          const response = await Promise.race([
+            provider.complete({ ...request, signal: controller.signal }),
+            new Promise<never>((_, reject) => {
+              controller.signal.addEventListener("abort", () => reject(new AiProviderError("AI generation exceeded the overall request deadline.", "timeout")), { once: true });
+            }),
+          ]);
+          await onAttempt?.(provider.name, response.model, "settled");
+          return response;
+        } catch (error) {
+          lastError = error instanceof Error ? error : new Error("Provider request failed.");
+          const providerError = error instanceof AiProviderError ? error : null;
+          await onAttempt?.(provider.name, configuration.primaryModel ?? provider.name, "failed");
+          if (providerError?.kind === "authentication" || providerError?.kind === "configuration" || providerError?.kind === "content") break;
+
+          openProviderCircuit(provider.name, providerError?.kind === "rate_limit" ? 300_000 : 60_000);
+          if (attempt === 0) {
+            const retryAfterMatch = providerError?.message.match(/Retry-After:\s*(\d+)/i);
+            const retryAfterMs = retryAfterMatch ? Number(retryAfterMatch[1]) * 1000 : 250 * (attempt + 1);
+            const remainingMs = deadline - Date.now();
+            if (remainingMs <= 0) throw new AiProviderError("AI generation exceeded the overall request deadline.", "timeout");
+            await sleep(Math.min(retryAfterMs + Math.floor(Math.random() * 150), remainingMs));
+          }
+        }
+      }
+    }
+
+    throw lastError ?? new AiProviderError("No verified provider is available.", "configuration");
+  };
+
+  try {
+    return await run();
+  } finally {
+    clearTimeout(timeout);
+  }
+}

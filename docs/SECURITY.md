@@ -24,3 +24,34 @@
 - Validate file type and size and scan or isolate processing where possible.
 - Add prompt-injection instructions and source-grounding checks.
 - Never present AI-generated explanations or answers as verified examination material.
+
+## Phase 7 database-security controls
+
+- Migration `202612020004_ai_generation.sql` has not been applied.
+- Authenticated clients have `SELECT` only on owner-readable generation status, questions, usage, provider usage, and cache tables.
+- Clients receive no insert/update/delete grants on jobs, questions, answer keys, usage, provider usage, or cache.
+- System mutations execute only through `SECURITY DEFINER` RPCs that require the Supabase `service_role` context and an explicit non-null owner UUID.
+- `generated_question_answers` has no authenticated `SELECT` grant and no direct mutation grant.
+- Question payloads cannot contain `correctAnswer`, `answerPayload`, or `answer_payload` keys.
+- Cache payloads reject answer-key fields and are invalidated after material/content changes.
+- Student-readable question payloads use strict allowlists and contain no explanations, accepted alternatives, correct answers, or essay grading criteria.
+- Personal text materials create owner-owned text chunks and are invalidated/reindexed after edits.
+- Provider mutation RPCs require service-role context and explicit owner/job IDs.
+- Generation relation triggers verify job owner, review-session owner, and allowed source chunks.
+
+## Phase 7 quota controls
+
+- Quota reservations and settlements use PostgreSQL transactions and application/per-user advisory locks.
+- Reserved, settled, and failed records remain counted for the configured hourly window; abandoned reservations expire and are excluded from active capacity.
+- The trusted server uses the database configuration table rather than client input.
+- A single reservation attempt is settled at most once, and fallback/provider attempts are recorded by provider/model and usage unit.
+- Application quotas are operational safeguards, not guarantees of provider free-tier compliance.
+
+## Phase 7 controls
+
+- Provider credentials are server-only and the default is `AI_ENABLED=false`.
+- Free-only mode is the default; unlisted models and unverified providers are rejected or disabled.
+- Generation is authenticated, owner-validated, bounded, de-duplicated, and isolated by source/configuration fingerprints.
+- Protected answer rows have no authenticated `SELECT` grant.
+- PDF and personal-note content is treated as untrusted prompt data and is excluded from raw logs.
+- Live provider calls require manual credentials and privacy/terms verification.

@@ -11,3 +11,9 @@ Phase 4 proposes route and action contracts but implements no live API workflows
 - Rate-limit AI and document-processing operations.
 - Stream AI responses only through server endpoints.
 - No endpoint may expose service-role credentials or fabricate verification status.
+
+## Phase 7 generation contract
+
+The `generateReview` server action accepts the existing validated review configuration, verifies all selected owners, retrieves bounded extracted chunks and personal notes, persists a generation job, reserves quota, and returns typed success or failure state. Provider output must satisfy `generatedReviewSchema`, exact configured objective/essay counts, and selected source-chunk references.
+
+AI providers remain disabled unless `AI_ENABLED=true`, a safe model/provider configuration is present, and the provider has passed manual setup verification.

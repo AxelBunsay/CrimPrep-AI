@@ -21,6 +21,14 @@ Phase 6 task verification (2 Dec 2026):
 
 AI generation remains disabled and is not part of Phase 6 completion.
 
+## Phase 7: AI Intelligence Engine
+
+Implemented foundation: server-only provider interfaces, strict free-only defaults, Groq adapter, bounded fallback/circuit behavior, Zod output validation, source-grounded context assembly, generation jobs, protected answer storage, owner-isolated cache/usage tables, and Review Studio generation controls.
+
+Not live-verified: Groq account eligibility, current model availability, quotas, terms, privacy, Cloudflare, OpenRouter, Ollama connectivity, or remote migration execution.
+
+Learning Mode, Exam Mode, Smart Review, and essay scoring remain proposed for later phases.
+
 ## Future review modes
 
 - Learning Mode: guided subject and topic learning with lower-pressure practice.
