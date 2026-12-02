@@ -1,0 +1,16 @@
+# Database Schema
+
+The following schema is proposed for future Supabase migrations. No remote database migration is executed in Phase 4.
+
+## Tables
+
+profiles, subjects, topics, materials, material_chunks, questions, quizzes, quiz_questions, quiz_attempts, quiz_attempt_answers, mock_exams, exam_attempts, exam_attempt_answers, flashcards, flashcard_reviews, mistakes, learning_progress, study_plans, study_sessions, ai_conversations, ai_messages, ai_usage_logs, ai_cache, and activity_logs.
+
+## Rules
+
+- Profiles reference Supabase auth users with unique user IDs.
+- User-owned records use `owner_id` or `user_id` foreign keys.
+- Timestamps use `created_at`, `updated_at`, and records needing deletion use `deleted_at` or cascade policies intentionally documented per relationship.
+- Index foreign keys and frequently filtered columns.
+- Enable RLS on private tables and require `auth.uid() = owner_id` for CRUD where applicable.
+- Storage objects for review materials remain private and are authorized by ownership metadata.
