@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loginSchema, passwordSchema, profileSchema, registerSchema, recoverySchema } from "../../src/lib/validation/auth";
 import { getSupabaseConfig } from "../../src/lib/supabase/config";
+import { materialSchema, reviewSchema, sectionSchema, subjectSchema } from "../../src/lib/validation/review";
 
 describe("authentication validation", () => {
   it("accepts a strong password", () => {
@@ -45,6 +46,32 @@ describe("authentication validation", () => {
       NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "legacy-value",
     })?.key).toBe("legacy-value");
+  });
+
+  it("accepts and rejects subject fields", () => {
+    expect(subjectSchema.safeParse({ name: "Criminalistics", description: "", color: "#8B5CF6" }).success).toBe(true);
+    expect(subjectSchema.safeParse({ name: "A", description: "", color: "red" }).success).toBe(false);
+  });
+
+  it("validates PDF and text material metadata", () => {
+    expect(materialSchema.safeParse({ subjectId: "00000000-0000-4000-8000-000000000001", title: "Review Book", materialType: "pdf" }).success).toBe(true);
+    expect(materialSchema.safeParse({ subjectId: "bad", title: "A", materialType: "pdf" }).success).toBe(false);
+  });
+
+  it("validates PDF page ranges", () => {
+    expect(sectionSchema.safeParse({ materialId: "00000000-0000-4000-8000-000000000001", title: "Chapter One", pdfPageStart: 4, pdfPageEnd: 9 }).success).toBe(true);
+    expect(sectionSchema.safeParse({ materialId: "00000000-0000-4000-8000-000000000001", title: "Chapter One", pdfPageStart: 9, pdfPageEnd: 4 }).success).toBe(false);
+  });
+
+  it("supports quiz, essay, and mixed review configuration", () => {
+    const base = { title: "Licensure Review", difficulty: "mixed", timed: false, language: "english", subjectIds: ["00000000-0000-4000-8000-000000000001"] };
+    expect(reviewSchema.safeParse({ ...base, format: "quiz", objectiveTypes: ["multiple_choice"], objectiveCount: 20, essayCount: 0 }).success).toBe(true);
+    expect(reviewSchema.safeParse({ ...base, format: "essay", objectiveTypes: [], objectiveCount: 0, essayCount: 2 }).success).toBe(true);
+    expect(reviewSchema.safeParse({ ...base, format: "mixed", objectiveTypes: ["multiple_choice"], objectiveCount: 10, essayCount: 2 }).success).toBe(true);
+  });
+
+  it("rejects invalid or empty review configurations", () => {
+    expect(reviewSchema.safeParse({ title: "", format: "mixed", objectiveTypes: [], objectiveCount: 0, essayCount: 0, difficulty: "mixed", timed: false, language: "english", subjectIds: [] }).success).toBe(false);
   });
 
   it("rejects invalid profile fields", () => {

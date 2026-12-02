@@ -13,7 +13,7 @@ Do not set `SUPABASE_SERVICE_ROLE_KEY` in browser code or expose it through `NEX
 
 ## Apply the profile migration
 
-Run the migration in `supabase/migrations/202612020001_profiles.sql` through Supabase SQL editor or the Supabase CLI. No remote migration is applied automatically.
+Before live review use, manually run `202612020001_profiles.sql`, `202612020002_review_workspace.sql`, and `202612020003_profiles_backfill.sql` in the Supabase SQL editor in filename order. The backfill migration is separate and idempotent; it inserts only missing profiles and preserves existing profile data. No remote migration is applied automatically.
 
 ## Auth configuration
 
@@ -28,6 +28,10 @@ In Supabase Auth URL configuration:
 ## Email and recovery callback compatibility
 
 The app supports Supabase callback `code` exchange and `token_hash&type` verification. Confirmation and recovery links must resolve to `/auth/callback` and may include `next=/dashboard` or `next=/update-password`. The callback rejects internal destinations outside those two paths.
+
+## PDF processing setup
+
+PDF uploads use browser-to-private-Storage transfer and a 20 MB limit. The server processing action downloads only the owner-authenticated private object and marks the material `processing`, then `ready` only when usable text is stored, or `failed` for invalid, encrypted, corrupted, or scanned-only PDFs.
 
 ## Verification status
 

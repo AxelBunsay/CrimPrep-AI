@@ -20,6 +20,22 @@
 - Added auth validation, migration policy, and browser smoke tests.
 - Left live database/auth behavior unverified until Supabase credentials are configured.
 
+## Phase 6 - Review Workspace Foundation
+
+- Added owner-isolated subjects, topics, materials, sections, chunks, review sessions, and review sources.
+- Added private PDF/text material handling and owner-path Storage policies.
+- Added `/subjects`, `/library`, and `/review` server-protected routes.
+- Added draft review configuration, page-range validation, editing/resume/deletion controls, material editing, private PDF processing, and truthful AI-unavailable messaging.
+
+## Phase 5 - Dashboard UI Refinement
+
+- Added a reusable authenticated application shell with desktop sidebar and mobile navigation.
+- Redesigned the dashboard with an asymmetrical Midnight Violet Bento Grid.
+- Added truthful empty states for metrics, subject performance, study activity, and upcoming review.
+- Moved profile editing to a protected `/settings` route.
+- Improved auth shell and loading/error presentation.
+- Added responsive landing/auth route viewport coverage.
+
 ## Phase 4 - Final Corrections
 
 - Added explicit ignores for Playwright-generated reports and caches.

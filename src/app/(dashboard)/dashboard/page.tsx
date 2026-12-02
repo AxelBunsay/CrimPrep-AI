@@ -2,27 +2,24 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { BarChart3, BookOpen, BrainCircuit, CalendarDays, CircleUserRound, ClipboardCheck, Flashlight, Settings } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  BrainCircuit,
+  CheckCircle2,
+  ClipboardCheck,
+  GraduationCap,
+  Target,
+  Trophy,
+} from "lucide-react";
 import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { createClient } from "@/lib/supabase/server";
-import { LogoutButton } from "@/components/dashboard/logout-button";
-import { ProfileForm } from "@/components/dashboard/profile-form";
+import { AppShell } from "@/components/layout/app-shell";
 
 const overview = [
-  { label: "Review Progress", value: "Not started", detail: "Progress tracking is coming soon" },
-  { label: "Subjects", value: "None yet", detail: "Subject setup is coming soon" },
-  { label: "Practice Questions", value: "0", detail: "Practice quizzes are coming soon" },
-  { label: "Mock Examinations", value: "0", detail: "Mock exams are coming soon" },
-];
-
-const modules = [
-  { label: "Subjects", icon: BookOpen },
-  { label: "Practice Quizzes", icon: ClipboardCheck },
-  { label: "Mock Exams", icon: BarChart3 },
-  { label: "Flashcards", icon: Flashlight },
-  { label: "Mistake Review", icon: BrainCircuit },
-  { label: "AI Tutor", icon: CircleUserRound },
-  { label: "Study Planner", icon: CalendarDays },
+  { label: "Review Accuracy", value: "No data", detail: "Start a practice quiz to calculate accuracy", icon: Target },
+  { label: "Questions Answered", value: "0", detail: "No recorded answers", icon: ClipboardCheck },
+  { label: "Mock Results", value: "No results", detail: "Mock examinations are coming soon", icon: Trophy },
 ];
 
 export default function DashboardPage() {
@@ -42,42 +39,53 @@ async function DashboardContent() {
   if (!supabase) redirect("/login?auth_error=configuration");
   const { data: profile } = await supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle();
   const fullName = profile?.full_name || user.user_metadata.full_name || user.email?.split("@")[0] || "Reviewer";
+  const { count: subjectCount } = await supabase.from("subjects").select("id", { count: "exact", head: true }).eq("owner_id", user.id);
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8">
-        <header className="flex items-center justify-between border-b border-border pb-5">
-          <Link href="/" className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-md border border-accent/30 bg-accent/10 text-highlight"><BookOpen size={20} /></span><span className="font-semibold tracking-[0.12em] text-primary">CRIMPREP AI</span></Link>
-          <div className="flex items-center gap-3"><Link href="#profile" className="grid size-10 place-items-center rounded-md border border-border text-secondary hover:text-primary" aria-label="Profile settings"><Settings size={18} /></Link><LogoutButton /></div>
-        </header>
-
-        <div className="grid gap-6 py-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <aside className="hidden lg:block">
-            <nav className="sticky top-8 space-y-1" aria-label="Learning navigation">
-              {modules.map((module) => {
-                const Icon = module.icon;
-                return <div key={module.label} className="flex h-11 items-center gap-3 rounded-md px-3 text-sm text-secondary"><Icon size={17} /><span>{module.label}</span><span className="ml-auto text-[10px] uppercase text-secondary/70">Soon</span></div>;
-              })}
-              <Link href="#profile" className="flex h-11 items-center gap-3 rounded-md px-3 text-sm text-primary hover:bg-card"><Settings size={17} />Account Settings</Link>
-            </nav>
-          </aside>
-
-          <div className="min-w-0">
-            <div className="mb-7"><p className="text-sm font-medium text-highlight">Student overview</p><h1 className="mt-2 text-3xl font-semibold text-primary sm:text-4xl">Welcome, {fullName}</h1></div>
-
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Review overview">
-              {overview.map((card) => <article key={card.label} className="glass-card min-h-36 p-5"><p className="text-sm text-secondary">{card.label}</p><p className="mt-5 text-xl font-semibold text-primary">{card.value}</p><p className="mt-2 text-xs leading-5 text-secondary">{card.detail}</p></article>)}
-            </section>
-
-            <section id="profile" className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-              <article className="glass-card p-5 sm:p-6"><div className="mb-6"><h2 className="text-lg font-semibold text-primary">Account profile</h2><p className="mt-1 text-sm text-secondary">Update the information visible on this account.</p></div><ProfileForm fullName={fullName} avatarUrl={profile?.avatar_url || ""} /></article>
-              <article className="glass-card p-5"><p className="text-sm text-secondary">Signed-in email</p><p className="mt-2 break-all text-sm font-medium text-primary">{user.email}</p><p className="mt-5 text-xs leading-5 text-secondary">Your review data and account settings are private to this user.</p></article>
-            </section>
-
-            <nav className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:hidden" aria-label="Learning navigation mobile">{modules.map((module) => <div key={module.label} className="glass-card p-3 text-xs text-secondary">{module.label}<span className="mt-1 block text-[10px] text-secondary/70">Coming soon</span></div>)}</nav>
+    <AppShell fullName={fullName} email={user.email}>
+      <main className="min-h-[calc(100vh-80px)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-295">
+          <div className="mb-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-highlight">Student workspace</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-primary sm:text-4xl">Good to see you, {fullName}</h1>
+            <p className="mt-2 text-sm text-secondary">Your review overview is ready for upcoming study activity.</p>
           </div>
+
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12" aria-label="Dashboard overview">
+            <article className="study-companion relative min-h-62.5 overflow-hidden rounded-lg border border-violet-400/20 p-6 md:col-span-2 xl:col-span-8">
+              <div className="relative z-10 max-w-md">
+                <div className="mb-5 flex items-center gap-2"><span className="grid size-9 place-items-center rounded-lg bg-violet-400/15 text-highlight"><BrainCircuit size={18} /></span><span className="text-xs font-semibold uppercase tracking-[0.14em] text-highlight">AI Study Companion</span></div>
+                <h2 className="text-2xl font-semibold text-primary sm:text-3xl">A steadier way to prepare.</h2>
+                <p className="mt-3 max-w-sm text-sm leading-6 text-secondary">Personalized study guidance will appear here when review activity and AI providers are available.</p>
+                <Link href="/review" className="mt-6 inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-primary hover:bg-hover">Start Review <ArrowUpRight size={15} /></Link>
+              </div>
+              <div className="companion-orbit absolute -right-16 -top-20 size-72 rounded-full border border-violet-300/15" aria-hidden="true"><div className="absolute inset-12 rounded-full border border-violet-300/20" /><div className="absolute inset-24 rounded-full bg-violet-400/20 blur-xl" /></div>
+            </article>
+
+            <article className="relative min-h-62.5 rounded-lg border border-border bg-card p-5 xl:col-span-4">
+              <div className="flex items-center justify-between"><p className="text-sm font-semibold text-primary">Study activity</p><span className="text-xs text-secondary">This week</span></div>
+              <div className="mt-10 grid min-h-32 place-items-center rounded-md border border-dashed border-border/80 bg-background/30 text-center"><div><GraduationCap className="mx-auto text-secondary" size={22} /><p className="mt-3 text-sm font-medium text-primary">No activity recorded</p><p className="mt-1 text-xs text-secondary">Completed sessions will appear here.</p></div></div>
+            </article>
+
+            <article className="min-h-40 rounded-lg border border-border bg-card p-5 xl:col-span-3"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-medium text-secondary">Subjects</p><p className="mt-5 text-xl font-semibold text-primary">{subjectCount ?? 0}</p></div><span className="grid size-9 place-items-center rounded-lg bg-violet-500/10 text-highlight"><BookOpen size={17} /></span></div><p className="mt-4 text-xs leading-5 text-secondary">{subjectCount === 1 ? "1 subject saved" : `${subjectCount ?? 0} subjects saved`}</p></article>
+
+            {overview.map((card) => {
+              const Icon = card.icon;
+              return <article key={card.label} className="min-h-40 rounded-lg border border-border bg-card p-5 xl:col-span-3"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-medium text-secondary">{card.label}</p><p className="mt-5 text-xl font-semibold text-primary">{card.value}</p></div><span className="grid size-9 place-items-center rounded-lg bg-violet-500/10 text-highlight"><Icon size={17} /></span></div><p className="mt-4 text-xs leading-5 text-secondary">{card.detail}</p></article>;
+            })}
+
+            <article className="min-h-65 rounded-lg border border-border bg-card p-5 md:col-span-2 xl:col-span-7">
+              <div className="flex items-center justify-between"><div><p className="text-sm font-semibold text-primary">Subject performance</p><p className="mt-1 text-xs text-secondary">No subjects or scores available</p></div><span className="rounded-md border border-border px-2.5 py-1 text-[10px] font-semibold uppercase text-secondary">Empty state</span></div>
+              <div className="mt-8 grid min-h-40 place-items-center rounded-md border border-dashed border-border/80 text-center"><div><CheckCircle2 className="mx-auto text-secondary" size={24} /><p className="mt-3 text-sm font-medium text-primary">Add a subject to begin</p><p className="mt-1 max-w-xs text-xs text-secondary">Subject-level accuracy and progress will be shown after review activity.</p></div></div>
+            </article>
+
+            <article className="min-h-65 rounded-lg border border-border bg-card p-5 xl:col-span-5">
+              <p className="text-sm font-semibold text-primary">Upcoming review</p><p className="mt-1 text-xs text-secondary">Your next study tasks will appear here.</p>
+              <div className="mt-8 grid min-h-40 place-items-center rounded-md border border-dashed border-border/80 text-center"><div><ClipboardCheck className="mx-auto text-secondary" size={24} /><p className="mt-3 text-sm font-medium text-primary">No study plan</p><p className="mt-1 text-xs text-secondary">Study planning is coming soon.</p></div></div>
+            </article>
+          </section>
         </div>
-      </div>
-    </main>
+      </main>
+    </AppShell>
   );
 }

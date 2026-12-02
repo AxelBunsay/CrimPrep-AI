@@ -122,6 +122,29 @@ body {
   backdrop-filter: blur(16px);
 }
 
+.study-companion {
+  background:
+    linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(30, 41, 59, 0.92) 58%),
+    #1e293b;
+}
+
+.study-companion::before {
+  content: "";
+  position: absolute;
+  inset: auto -12% -50% 18%;
+  height: 170%;
+  border: 1px solid rgba(196, 181, 253, 0.12);
+  border-radius: 50%;
+  transform: rotate(-18deg);
+}
+
+.auth-grid {
+  background-image:
+    linear-gradient(rgba(51, 65, 85, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(51, 65, 85, 0.14) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
 ::selection {
   background: var(--accent);
   color: var(--primary-text);
