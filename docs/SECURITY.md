@@ -7,6 +7,14 @@
 - Supabase browser/server utilities keep privileged operations separate in principle.
 - AI providers are disabled by default.
 
+## Phase 5 controls
+
+- Supabase credentials stay in environment variables.
+- Browser and server clients use the publishable anon key, never a service-role key.
+- Dashboard and profile mutations recheck the server-side authenticated user.
+- Profile updates derive the row owner from `auth.uid()` and cannot replace `id`.
+- Passwords are validated before Supabase calls.
+
 ## Required controls for later phases
 
 - Enable RLS and owner predicates on every private table.

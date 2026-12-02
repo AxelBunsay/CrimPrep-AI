@@ -6,7 +6,7 @@ AI-powered adaptive learning and board examination review platform for Philippin
 
 ## Phase 4 foundation
 
-The repository currently contains the Next.js App Router foundation, Midnight Violet design tokens, optional Supabase browser/server utilities, a disabled-by-default AI provider interface, test configuration, and the project documentation structure. Authentication, dashboards, quiz generation, examinations, and live AI providers are intentionally not implemented in this phase.
+The repository currently contains the Next.js App Router foundation, Midnight Violet design tokens, Supabase browser/server utilities, registration and login routes, password recovery, a protected dashboard foundation, a profiles migration, and a disabled-by-default AI provider interface. Live Supabase registration, login, and RLS behavior require project credentials and migration execution outside this repository.
 
 Motion and Recharts are installed approved dependencies for upcoming phases and are not currently utilized. shadcn is retained as a development-only CLI dependency; its generated configuration and components remain in the application.
 
@@ -29,7 +29,7 @@ npm run test:e2e
 
 ## Configuration
 
-Copy `.env.example` to `.env.local` for local configuration. No credentials are required to build or view the initial landing page. Live Supabase and AI services remain disabled until separately configured and verified.
+Copy `.env.example` to `.env.local` for local configuration. No credentials are required to build or view the public landing page. Configure the Supabase URL and publishable anon key, apply the profiles migration, and configure Auth redirect URLs before testing real accounts. Live AI services remain disabled.
 
 ## Status language
 

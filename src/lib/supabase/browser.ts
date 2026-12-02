@@ -1,8 +1,8 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { getSupabaseConfig } from "./config";
 
 export function createClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) throw new Error("Supabase browser configuration is missing.");
-  return createBrowserClient(url, anonKey);
+  const config = getSupabaseConfig();
+  if (!config) return null;
+  return createBrowserClient(config.url, config.key);
 }

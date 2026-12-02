@@ -19,7 +19,7 @@ export default function Home() {
             Adaptive learning and examination preparation for Philippine criminology reviewers, built around subjects, progress, and deliberate practice.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
-            <a className="group inline-flex h-12 items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-primary transition-colors hover:bg-hover" href="#foundation">
+            <a className="group inline-flex h-12 items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-primary transition-colors hover:bg-hover" href="/register">
               Explore the foundation
               <ArrowRight className="transition-transform group-hover:translate-x-0.5" size={17} aria-hidden="true" />
             </a>

@@ -11,6 +11,15 @@
 - Added Vitest and Playwright configuration and initial smoke tests.
 - Preserved existing README, .gitignore, .qodo, Git metadata, and the development branch.
 
+## Phase 5 - Authentication Foundation
+
+- Added server-validated registration, login, logout, recovery, and password update flows.
+- Added Next 16 Proxy session refresh and optimistic auth route protection.
+- Added protected dashboard and supported profile editing.
+- Added owner-linked profiles migration with RLS and a secure auth-user trigger.
+- Added auth validation, migration policy, and browser smoke tests.
+- Left live database/auth behavior unverified until Supabase credentials are configured.
+
 ## Phase 4 - Final Corrections
 
 - Added explicit ignores for Playwright-generated reports and caches.
