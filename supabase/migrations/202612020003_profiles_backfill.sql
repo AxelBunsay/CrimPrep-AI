@@ -4,8 +4,9 @@ insert into public.profiles (id, full_name, avatar_url)
 select
   u.id,
   coalesce(
-    nullif(u.raw_user_meta_data->>'full_name', ''),
-    split_part(u.email, '@', 1)
+    nullif(btrim(u.raw_user_meta_data->>'full_name'), ''),
+    nullif(btrim(split_part(coalesce(u.email, ''), '@', 1)), ''),
+    'Reviewer'
   ),
   null
 from auth.users u

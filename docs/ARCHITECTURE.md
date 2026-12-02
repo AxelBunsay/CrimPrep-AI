@@ -19,7 +19,9 @@ Authentication uses cookie-based Supabase SSR utilities, Next.js Server Actions,
 
 ## Phase 6 review workspace
 
-`/subjects`, `/library`, and `/review` use server-verified identity and owner-filtered Supabase queries. Server Actions validate Zod schemas and recheck ownership before inserts and updates. PDF uploads are private and size/type constrained; the library exposes manual text extraction, but outline destinations and live PDF behavior still require test evidence.
+`/subjects`, `/library`, and `/review` use server-verified identity and owner-filtered Supabase queries. Server Actions validate Zod schemas and recheck ownership before inserts and updates. PDF uploads are private and size/type constrained; extraction remains subject to live PDF evidence.
+
+Phase 7 adds a server-only generation action and `/review/[id]` confirmation route. Provider calls never originate in client code. Generation persists jobs and questions, while protected answer payloads have no authenticated `SELECT` grant.
 
 ## Future essay assessment
 

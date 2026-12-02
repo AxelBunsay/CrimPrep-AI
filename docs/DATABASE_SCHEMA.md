@@ -18,6 +18,25 @@ profiles, subjects, topics, materials, material_chunks, questions, quizzes, quiz
 
 Every private table uses RLS and explicit owner roles. Migration `202612020002_review_workspace.sql` also revokes broad table access and grants only needed CRUD operations to authenticated users. Private Storage bucket `review-materials` is owner-path isolated.
 
+## Phase 7 AI tables
+
+Migration `202612020004_ai_generation.sql` remains unapplied pending migration review.
+
+
+- `ai_generation_jobs`: owner-linked generation lifecycle and source/configuration fingerprints.
+- `generated_questions`: owner-linked question payloads without direct answer-key exposure.
+- `generated_question_answers`: insert/delete-only answer payload storage for the authenticated owner; no `SELECT` grant.
+- `ai_usage_logs`: persistent reservation and settlement records.
+- `ai_provider_usage`: provider-specific usage units and periods.
+- `ai_cache`: owner-isolated, source/configuration-keyed generated payload cache with answer-key rejection and source-change invalidation.
+- `ai_quota_config`: server-configured application limits and reservation timeout. It has no authenticated grants.
+- Protected question answers must be stored separately; generated question payloads are an explicit public allowlist.
+- Generation jobs bind a reservation to owner and review session, and provider attempts receive unique IDs.
+
+Authenticated roles have `SELECT` only for owner-readable AI records. Mutations use service-role-only RPCs. Answer-key rows have no authenticated `SELECT`, insert, update, or delete grant.
+
+Migration `202612020004_ai_generation.sql` is proposed and has not been executed remotely.
+
 ## Rules
 
 - Profiles reference Supabase auth users with unique user IDs.
