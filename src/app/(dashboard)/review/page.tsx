@@ -1,0 +1,35 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth/get-user";
+import { createClient } from "@/lib/supabase/server";
+import { AppShell } from "@/components/layout/app-shell";
+import { ReviewStudioForm } from "@/components/review/review-studio-form";
+import { DraftCardEditor } from "@/components/review/draft-card-editor";
+
+export default function ReviewPage() {
+  return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-background"><p className="text-sm text-secondary">Loading Review Studio...</p></main>}><ReviewContent /></Suspense>;
+}
+
+async function ReviewContent() {
+  await connection();
+  const user = await getAuthenticatedUser();
+  if (!user) redirect("/login");
+  const supabase = await createClient();
+  if (!supabase) redirect("/login?auth_error=configuration");
+  const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  const fullName = profile?.full_name || user.user_metadata.full_name || user.email?.split("@")[0] || "Reviewer";
+  const { data: subjects } = await supabase.from("subjects").select("id,name").eq("owner_id", user.id).eq("archived", false).order("name");
+  const { data: materials } = await supabase.from("materials").select("id,title").eq("owner_id", user.id).order("title");
+  const { data: sections } = await supabase.from("material_sections").select("id,title,material_id").eq("owner_id", user.id).order("sort_order");
+  const { data: topics } = await supabase.from("topics").select("id,title").eq("owner_id", user.id).order("sort_order");
+  const { data: sessions } = await supabase.from("review_sessions").select("id,title,status,format,objective_count,essay_count,difficulty,personal_notes,updated_at").eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(10);
+
+  return (
+    <AppShell fullName={fullName} email={user.email}>
+      <main className="min-h-[calc(100vh-80px)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div className="mx-auto max-w-295"><div className="mb-7"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-highlight">Review Studio</p><h1 className="mt-2 text-3xl font-semibold text-primary">Create a review session</h1><p className="mt-2 text-sm text-secondary">Configure coverage and preferences. AI generation remains unavailable in Phase 6.</p></div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]"><ReviewStudioForm subjects={subjects ?? []} materials={materials ?? []} sections={sections ?? []} topics={topics ?? []} /><aside className="rounded-lg border border-border bg-card p-5"><h2 className="text-base font-semibold text-primary">Saved drafts</h2>{sessions?.length ? <div className="mt-4 space-y-2">{sessions.map((session) => <article key={session.id} className="rounded-md border border-border p-3"><p className="text-sm font-medium text-primary">{session.title}</p><p className="mt-1 text-xs text-secondary">{session.format} • {session.difficulty} • {session.status}</p><DraftCardEditor draft={{ id: session.id, title: session.title, personal_notes: session.personal_notes }} /></article>)}</div> : <p className="mt-4 text-sm text-secondary">No saved configurations.</p>}</aside></div>
+      </div></main>
+    </AppShell>
+  );
+}

@@ -6,6 +6,18 @@ The following schema is proposed for future Supabase migrations. No remote datab
 
 profiles, subjects, topics, materials, material_chunks, questions, quizzes, quiz_questions, quiz_attempts, quiz_attempt_answers, mock_exams, exam_attempts, exam_attempt_answers, flashcards, flashcard_reviews, mistakes, learning_progress, study_plans, study_sessions, ai_conversations, ai_messages, ai_usage_logs, ai_cache, and activity_logs.
 
+## Phase 6 review tables
+
+- `subjects`: owner-linked custom subjects with description, color, archive state, timestamps.
+- `topics`: subject-owned topic/subtopic records.
+- `materials`: owner-linked books or personal text, private storage metadata, processing status.
+- `material_sections`: owner-linked chapters or coverage ranges, separate PDF and printed-page fields.
+- `material_chunks`: extracted text chunks tied to materials and sections, preserving PDF page numbers.
+- `review_sessions`: owner-linked saved drafts and future generation results, with format, difficulty, timing, language, and count preferences.
+- `review_session_sources`: owner-linked coverage references to subjects, materials, sections, topics, and optional PDF ranges.
+
+Every private table uses RLS and explicit owner roles. Migration `202612020002_review_workspace.sql` also revokes broad table access and grants only needed CRUD operations to authenticated users. Private Storage bucket `review-materials` is owner-path isolated.
+
 ## Rules
 
 - Profiles reference Supabase auth users with unique user IDs.
