@@ -43,6 +43,9 @@ const createdFixtureSessionIds: string[] = [];
 const createdFixtureMaterialIds: string[] = [];
 const createdFixtureSubjectIds: string[] = [];
 const preExistingAttemptIds = new Set<string>();
+const preExistingMasterySnapshotIds = new Set<string>();
+let preExistingDifficultyPreference: Record<string, unknown> | null = null;
+let preExistingSmartReviewRecommendations: Array<Record<string, unknown>> = [];
 
 function testAdmin() {
   if (!admin) throw new Error("Phase 8 isolated test admin is unavailable.");
@@ -256,6 +259,25 @@ async function answerQuestion(page: Page, question: AttemptQuestionRow, response
   }).first()).toBeVisible({ timeout: 15_000 });
 }
 
+async function getDistractor(question: AttemptQuestionRow) {
+  const options = question.question_payload.options;
+  if (!Array.isArray(options)) throw new Error("The multiple-choice fixture has no options.");
+
+  const { data, error } = await testAdmin().from("assessment_attempt_answer_keys")
+    .select("answer_payload").eq("attempt_question_id", question.id).single();
+  failOnError(error, "Load protected answer key for the synthetic test fixture");
+
+  const payload = data?.answer_payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)
+    || typeof payload.correctAnswer !== "string") {
+    throw new Error("The multiple-choice fixture has no valid protected answer key.");
+  }
+  const distractor = options.find((option): option is string =>
+    typeof option === "string" && option !== payload.correctAnswer);
+  if (!distractor) throw new Error("The multiple-choice fixture has no incorrect option.");
+  return distractor;
+}
+
 async function submitThroughUi(page: Page, totalQuestions: number) {
   await page.getByRole("button", { name: new RegExp(`^Question ${totalQuestions}\\b`) }).click();
   await expect(page.getByRole("button", { name: "Save response" })).toBeVisible({ timeout: 15_000 });
@@ -310,6 +332,22 @@ test.describe("Phase 8 interactive assessment engine", () => {
     process.env.PHASE8_TEST_TOS_REVIEW_SESSION_ID = tosReviewSessionId;
     await verifyReadyFixture(reviewSessionId, "custom");
     await verifyReadyFixture(tosReviewSessionId, "prc_tos");
+    const [
+      { data: masterySnapshots, error: masteryError },
+      { data: difficultyPreference, error: difficultyError },
+      { data: smartRecommendations, error: recommendationError },
+    ] = await Promise.all([
+      testAdmin().from("mastery_snapshots").select("id").eq("owner_id", ownerAId),
+      testAdmin().from("difficulty_preferences").select("*").eq("owner_id", ownerAId).maybeSingle(),
+      testAdmin().from("smart_review_recommendations").select("*").eq("owner_id", ownerAId),
+    ]);
+    failOnError(masteryError, "Snapshot existing mastery records");
+    failOnError(difficultyError, "Snapshot existing difficulty preference");
+    failOnError(recommendationError, "Snapshot existing Smart Review recommendations");
+    for (const snapshot of masterySnapshots ?? []) preExistingMasterySnapshotIds.add(snapshot.id);
+    preExistingDifficultyPreference = difficultyPreference;
+    preExistingSmartReviewRecommendations = smartRecommendations ?? [];
+
     const { data: existingAttempts, error: existingAttemptError } = await testAdmin().from("assessment_attempts")
       .select("id").eq("owner_id", ownerAId).in("review_session_id", [reviewSessionId, tosReviewSessionId]);
     failOnError(existingAttemptError, "Snapshot pre-existing assessment attempts");
@@ -332,6 +370,59 @@ test.describe("Phase 8 interactive assessment engine", () => {
 
     if (attemptsToDelete.size) {
       const attemptIds = [...attemptsToDelete];
+      const { data: questions, error: questionsError } = await testAdmin().from("assessment_attempt_questions")
+        .select("id").eq("owner_id", ownerAId).in("attempt_id", attemptIds);
+      failOnError(questionsError, "Find Phase 8 test attempt questions");
+      const questionIds = (questions ?? []).map((question) => question.id);
+      const { error: eventByAttemptError } = await testAdmin().from("learning_events").delete()
+        .eq("owner_id", ownerAId).in("assessment_attempt_id", attemptIds);
+      failOnError(eventByAttemptError, "Delete Phase 9 events from Phase 8 test attempts");
+      if (questionIds.length) {
+        const { error: eventByQuestionError } = await testAdmin().from("learning_events").delete()
+          .eq("owner_id", ownerAId).in("attempt_question_id", questionIds);
+        failOnError(eventByQuestionError, "Delete Phase 9 events from Phase 8 test questions");
+        const { error: repetitionError } = await testAdmin().from("spaced_repetition_items").delete()
+          .eq("owner_id", ownerAId).in("source_attempt_question_id", questionIds);
+        failOnError(repetitionError, "Delete Phase 9 repetition items from Phase 8 test questions");
+      }
+
+      const { data: currentSnapshots, error: currentSnapshotError } = await testAdmin().from("mastery_snapshots")
+        .select("id").eq("owner_id", ownerAId);
+      failOnError(currentSnapshotError, "Find Phase 9 mastery snapshots created during Phase 8 tests");
+      const runSnapshotIds = (currentSnapshots ?? []).map((snapshot) => snapshot.id)
+        .filter((id) => !preExistingMasterySnapshotIds.has(id));
+      if (runSnapshotIds.length) {
+        const { error } = await testAdmin().from("mastery_snapshots").delete()
+          .eq("owner_id", ownerAId).in("id", runSnapshotIds);
+        failOnError(error, "Delete only Phase 9 snapshots created during Phase 8 tests");
+      }
+
+      const recommendationBaselineIds = new Set(preExistingSmartReviewRecommendations.map((row) => row.id));
+      const { data: currentRecommendations, error: currentRecommendationError } = await testAdmin()
+        .from("smart_review_recommendations").select("id").eq("owner_id", ownerAId);
+      failOnError(currentRecommendationError, "Find Smart Review recommendations created during Phase 8 tests");
+      const runRecommendationIds = (currentRecommendations ?? []).map((row) => row.id)
+        .filter((id) => !recommendationBaselineIds.has(id));
+      if (runRecommendationIds.length) {
+        const { error } = await testAdmin().from("smart_review_recommendations").delete()
+          .eq("owner_id", ownerAId).in("id", runRecommendationIds);
+        failOnError(error, "Delete only Smart Review recommendations created during Phase 8 tests");
+      }
+      if (preExistingSmartReviewRecommendations.length) {
+        const { error } = await testAdmin().from("smart_review_recommendations")
+          .upsert(preExistingSmartReviewRecommendations, { onConflict: "id" });
+        failOnError(error, "Restore pre-existing Smart Review recommendations");
+      }
+
+      if (preExistingDifficultyPreference) {
+        const { error } = await testAdmin().from("difficulty_preferences")
+          .upsert(preExistingDifficultyPreference, { onConflict: "owner_id" });
+        failOnError(error, "Restore the pre-existing difficulty preference");
+      } else {
+        const { error } = await testAdmin().from("difficulty_preferences").delete().eq("owner_id", ownerAId);
+        failOnError(error, "Delete the Phase 9 difficulty preference created during Phase 8 tests");
+      }
+
       const { error } = await testAdmin().from("assessment_attempts").delete()
         .eq("owner_id", ownerAId).in("id", attemptIds);
       failOnError(error, "Delete Phase 8 test attempts");
@@ -482,7 +573,7 @@ test.describe("Phase 8 interactive assessment engine", () => {
     expect(identification).toBeDefined();
     expect(multipleChoice).toBeDefined();
     await answerQuestion(page, identification!, "Documented authority");
-    await answerQuestion(page, multipleChoice!, "No review");
+    await answerQuestion(page, multipleChoice!, await getDistractor(multipleChoice!));
     await expect(page.getByText("Correct", { exact: true })).toHaveCount(0);
 
     const ownerClient = createClient(testUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -509,6 +600,12 @@ test.describe("Phase 8 interactive assessment engine", () => {
     expect(summary).toMatchObject({ objective_correct_count: 1, objective_incorrect_count: 1, objective_unanswered_count: 1 });
     expect(Number(summary?.objective_score)).toBe(1);
     expect(Number(summary?.objective_possible)).toBe(3);
+    const { data: learningEvents, error: learningEventError } = await testAdmin().from("learning_events")
+      .select("attempt_question_id").eq("owner_id", ownerAId).eq("assessment_attempt_id", attemptId);
+    failOnError(learningEventError, "Verify answered-only Phase 9 event materialization");
+    expect(learningEvents?.map((event) => event.attempt_question_id).sort()).toEqual(
+      [identification!.id, multipleChoice!.id].sort(),
+    );
 
     await page.getByRole("button", { name: "Add to mistake review" }).click();
     await expect(page.getByText("Mistake review entries: 1", { exact: false })).toBeVisible();

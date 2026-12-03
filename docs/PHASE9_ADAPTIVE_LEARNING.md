@@ -2,7 +2,7 @@
 
 ## Status
 
-Foundation implementation is on `development`. Phase 9 is local and proposed for database review. The migration is not executed remotely and AI remains disabled.
+Phase 9 application integration is present on `development`; AI remains disabled. The Testing database rollback checks were independently executed and supplied by the user, and the independent-RPC stress scenarios passed in this worktree. No migration was reapplied. Existing synthetic records without traceable provenance were preserved.
 
 ## Architecture
 
@@ -76,30 +76,47 @@ Priority starts with weak subjects, repeated misses, overdue items, uncovered ma
 
 Historical assessment scores are preserved. Objective accuracy remains separate from the existing 1-point objective / 100-point essay schema. Pending and mock essay evaluations are excluded from factual mastery. Configurable normalized section weighting remains pending and is not implemented.
 
-## Proposed Migration
+## Migration Mapping and Database Verification
 
-`supabase/migrations/202612040001_phase9_adaptive_learning.sql`
+Both migrations are reported as applied to the isolated CrimPrep-AI-Testing project:
 
-The migration is proposed for review and is not applied locally or remotely. It includes rollback-only assertions in `tests/integration/phase9-postgres.sql`.
+- Local original: `supabase/migrations/202612040001_phase9_adaptive_learning.sql`
+- Remote original: `20261203101720 — phase9_adaptive_learning`
+- Local incremental: `supabase/migrations/202612040002_phase9_incremental_completion.sql`
+- Remote incremental: `20261203114423`
+
+The user reports that the repository's `tests/integration/phase9_incremental-postgres.sql` was executed in a rollback-only transaction against Testing: **18/18 checks passed**, in addition to the prior **29/29 behavioral checks**. The user also reports **42/42 public tables with RLS**, rollback confirmed, and existing database records preserved. These database results were not rerun in this worktree; no SQL Editor interaction or migration execution occurred here.
+
+The local original migration remains 445 lines and matches the supplied SHA-256 `C1154648A56FD88DE43F0AA3654BC3577A5AB07316E71261D57441DCB3A62F4C`. No migration was reapplied or pushed during this work.
 
 ## Validation Evidence
 
-- Full unit suite: 119 tests passed across 14 files.
-- Focused Phase 9/assessment suite: 51 tests passed across five files.
-- TypeScript typecheck: passed.
-- ESLint: passed.
-- Production build: passed; `/analytics` is included as a dynamic route.
-- Dependency audit: zero vulnerabilities.
-- Phase 8 Playwright regression: 6 passed, 0 failed.
+Results observed in this worktree:
+
+- Full project validation: **124/124 unit tests across 14 files**; lint, typecheck, production build, and the configured public landing-page HTTP probe passed.
+- `npm audit`: **0 vulnerabilities**.
+- Phase 8 Playwright: **6/6 passed**, including the answered-only event-materialization regression.
+- Phase 9 Playwright: **6/6 passed** in the completed suite.
+- Phase 7/7.5/9 success-config run: **16 passed, 8 skipped**. The gated Phase 8 and failure/timeout cases were run separately and passed: Phase 8 **6/6**, failure **1/1**, timeout **1/1**.
+- Final independent-RPC stress run: **4/4 selected tests passed**. Eight separate RPC clients concurrently materialized the same finalized answer (one insert, seven deduplications); eight cycle authorizations returned the same server-issued key; six Smart Review refreshes completed; eight same-cycle completions produced one effective update and seven idempotent results; a conflicting outcome was rejected; and two concurrent study-day reschedules returned controlled collision errors without changing the existing schedule.
 - `git diff --check`: passed.
-- Credential-pattern scan: no credentials or secret payloads found in source, migration, tests, or documentation.
 
-The Phase 9 migration and rollback script were not executed. No remote migration or database push was run.
+All browser tests used the configured CrimPrep-AI-Testing project with `AI_ENABLED=false` and deterministic mock generation. Test cleanup removed only records created by the run and restored the original quota.
 
-## Remaining Blockers
+## Existing Synthetic-Record Audit
 
-- Phase 8 is preserved in the worktree but is not committed on `development`; final commit boundaries were not changed.
-- Phase 9 database tables, RPCs, RLS policies, and generated learning events require migration review and authorized Testing execution.
-- The dashboard currently uses owner-filtered existing Phase 8 objective and subject summaries. It will populate stronger subject and historical views once the proposed learning-event materialization is wired and executed.
-- Live AI remains disabled. Smart Review reuses existing source-grounded question data but does not automatically generate questions or consume quotas.
-- Verified PRC competency analytics remain unavailable until competency mappings and source verification exist.
+A read-only audit after the stress run found:
+
+- The designated Phase 9 owner (Owner B) had **zero rows** in all seven Phase 9 tables after cleanup.
+- Owner A retained **49 mastery snapshots**, **2 spaced-repetition items**, and **1 difficulty preference**. The snapshots include subject keys tagged with two prior `phase8-e2e` runs, alongside overall, unassigned, and other subject snapshots. There are no learning-event rows for this owner.
+- Both repetition items have a null source-question reference, so their original question/session cannot be proven from current relational data. Their creation times align with the earlier synthetic Phase 8 run window, but that is not conclusive provenance.
+- These Owner A records were present before this stress run and were **not deleted or modified**.
+- The Testing quota was restored to `app_limit=20`, `user_limit=5`, `window_minutes=60`, and `reservation_timeout_minutes=10`.
+
+## Application Status and Remaining Blockers
+
+The Phase 9 browser suite exercises finalized assessment materialization, mastery and historical charts, difficulty overrides, Smart Review, repetition completion, and study-plan priorities, collisions, completion, and rescheduling. Mixed objective/essay score normalization remains a proposed improvement; current historical grading rules are unchanged. PRC competency analytics remain unavailable without verified competency mappings.
+
+The independent concurrency checks and application regressions passed. The rollback-only SQL outcome and prior database assertions are user-reported independent results, not local reruns. This worktree is on `development`; pending changes are limited to Phase 9 application, migration, test, and documentation files plus the Phase 8 regression test. No environment/credential files or generated artifacts are included in the pending path list. No files were staged, and no commit, push, merge, or deployment was performed.
+
+Live AI remains disabled. No external provider calls are part of this implementation. Verified PRC competency analytics remain unavailable until source-backed competency mappings exist.

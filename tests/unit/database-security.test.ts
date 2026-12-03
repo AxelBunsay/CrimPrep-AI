@@ -6,6 +6,7 @@ const aiMigration = readFileSync("supabase/migrations/202612020004_ai_generation
 const tosMigration = readFileSync("supabase/migrations/202612030002_prc_tos.sql", "utf8");
 const assessmentMigration = readFileSync("supabase/migrations/202612030003_phase8_assessment_engine.sql", "utf8");
 const phase9Migration = readFileSync("supabase/migrations/202612040001_phase9_adaptive_learning.sql", "utf8");
+const phase9IncrementalMigration = readFileSync("supabase/migrations/202612040002_phase9_incremental_completion.sql", "utf8");
 
 describe("database migration security", () => {
   it("backfills a null-safe non-empty full name", () => {
@@ -15,7 +16,77 @@ describe("database migration security", () => {
     expect(profilesMigration).toContain("'Reviewer'");
     expect(profilesMigration).toContain("on conflict (id) do nothing");
   });
+  describe("Phase 9 incremental completion migration safeguards", () => {
+    it("contains repetition, rescheduling, and Smart Review RPCs", () => {
+      expect(phase9IncrementalMigration).toContain("unique (id, owner_id)");
+      expect(phase9IncrementalMigration).toContain("create or replace function public.authorize_phase9_repetition");
+      expect(phase9IncrementalMigration).toContain("create or replace function public.complete_phase9_repetition");
+      expect(phase9IncrementalMigration).toContain("create or replace function public.reschedule_phase9_study_day");
+      expect(phase9IncrementalMigration).toContain("create or replace function public.refresh_phase9_smart_review");
+      expect(phase9IncrementalMigration).toContain("revoke all on function public.complete_phase9_repetition(uuid, uuid, text, text)");
+      expect(phase9IncrementalMigration).toContain("grant execute on function public.complete_phase9_repetition(uuid, uuid, text, text) to service_role");
+    });
 
+    it("rejects null outcomes and keeps successful repetition items eligible", () => {
+      expect(phase9IncrementalMigration).toContain("p_outcome is null");
+      expect(phase9IncrementalMigration).toContain("completed_at = null");
+      expect(phase9IncrementalMigration).toContain("phase9_repetition_cycles");
+      expect(phase9IncrementalMigration).toContain("review_cycle_not_authorized");
+      expect(phase9IncrementalMigration).toContain("v_cycle.cycle_key");
+      expect(phase9IncrementalMigration).not.toContain("and cycle_key = cycle_key");
+    });
+
+    it("limits Smart Review to due repetition items and latest mastery snapshots", () => {
+      expect(phase9IncrementalMigration).toContain("select distinct on (subject_key)");
+      expect(phase9IncrementalMigration).toContain("r.due_at <= clock_timestamp()");
+    });
+
+    it("returns the actual distinct pending recommendation count", () => {
+      expect(phase9IncrementalMigration).toContain("count(distinct recommendation.id)");
+      expect(phase9IncrementalMigration).toContain("'pendingRecommendationCount'");
+    });
+
+    it("uses row locking and controlled collision responses", () => {
+      expect(phase9IncrementalMigration).toContain("pg_advisory_xact_lock");
+      expect(phase9IncrementalMigration).toContain("study_day_collision");
+    });
+  });
+
+  describe("Phase 9 adaptive learning migration safeguards", () => {
+    it("creates owner-isolated learning, mastery, repetition, review, and planning tables", () => {
+      for (const table of [
+        "learning_events", "mastery_snapshots", "difficulty_preferences",
+        "spaced_repetition_items", "smart_review_recommendations",
+        "study_plans", "study_plan_days",
+      ]) expect(phase9Migration).toContain(`create table if not exists public.${table}`);
+    });
+
+    it("requires owner RLS and limits ordinary-role writes", () => {
+      expect(phase9Migration).toMatch(/alter table public\.learning_events enable row level security/i);
+      expect(phase9Migration).toMatch(/create policy "owners read learning events"[\s\S]*owner_id = \(select auth\.uid\(\)\)/i);
+      expect(phase9Migration).toMatch(/grant select on public\.learning_events[\s\S]*to authenticated/i);
+      expect(phase9Migration).toMatch(/grant update \(override_difficulty\) on public\.difficulty_preferences to authenticated/i);
+      expect(phase9Migration).toMatch(/grant insert, update, delete on public\.study_plans, public\.study_plan_days to authenticated/i);
+      expect(phase9Migration).not.toMatch(/grant\s+(insert|update|delete)[^;]*learning_events/i);
+    });
+
+    it("deduplicates objective learning events by finalized question evidence", () => {
+      expect(phase9Migration).toContain("unique (owner_id, event_key)");
+      expect(phase9Migration).toContain("'objective:' || p_attempt_id::text");
+      expect(phase9Migration).toContain("on conflict (owner_id, event_key) do nothing");
+    });
+
+    it("keeps trusted analytics mutation RPCs service-role-only", () => {
+      expect(phase9Migration).toContain("create or replace function public.record_phase9_objective_event");
+      expect(phase9Migration).toContain("auth.role() is distinct from 'service_role'");
+      expect(phase9Migration).toMatch(/revoke all on function public\.record_phase9_objective_event[^;]*authenticated/i);
+    });
+
+    it("does not alter PRC subject weights or add unsupported competency records", () => {
+      expect(phase9Migration).not.toMatch(/update public\.exam_blueprint_subjects/i);
+      expect(phase9Migration).not.toMatch(/insert into public\.exam_competencies/i);
+    });
+  });
   it("does not grant authenticated mutations on system tables", () => {
     expect(aiMigration).not.toMatch(/grant\s+(insert|update|delete).*to authenticated/i);
     expect(aiMigration).not.toMatch(/create policy .*for (insert|update|delete).*ai_/i);
@@ -198,40 +269,5 @@ describe("Phase 8 assessment migration safeguards", () => {
     expect(assessmentMigration).toContain("public.generated_question_answers answer");
     expect(assessmentMigration).toMatch(/create policy "owners read submitted essay evaluations"[\s\S]*a.status in \('submitted', 'expired'\)/i);
     expect(assessmentMigration).not.toMatch(/grant\s+(?:insert|update|delete)[^;]*to authenticated/i);
-  });
-});
-
-describe("Phase 9 adaptive learning migration safeguards", () => {
-  it("creates owner-isolated learning, mastery, repetition, review, and planning tables", () => {
-    for (const table of [
-      "learning_events", "mastery_snapshots", "difficulty_preferences",
-      "spaced_repetition_items", "smart_review_recommendations",
-      "study_plans", "study_plan_days",
-    ]) expect(phase9Migration).toContain(`create table if not exists public.${table}`);
-  });
-
-  it("requires owner RLS and limits ordinary-role writes", () => {
-    expect(phase9Migration).toMatch(/alter table public\.learning_events enable row level security/i);
-    expect(phase9Migration).toMatch(/create policy "owners read learning events"[\s\S]*owner_id = \(select auth\.uid\(\)\)/i);
-    expect(phase9Migration).toMatch(/grant select on public\.learning_events[\s\S]*to authenticated/i);
-    expect(phase9Migration).toMatch(/grant insert, update, delete on public\.difficulty_preferences, public\.study_plans[\s\S]*to authenticated/i);
-    expect(phase9Migration).not.toMatch(/grant\s+(insert|update|delete)[^;]*learning_events/i);
-  });
-
-  it("deduplicates objective learning events and treats repeated exposure safely", () => {
-    expect(phase9Migration).toContain("unique (owner_id, event_key)");
-    expect(phase9Migration).toContain("objective:");
-    expect(phase9Migration).toContain("on conflict (owner_id, event_key) do nothing");
-  });
-
-  it("keeps trusted analytics mutation RPCs service-role-only", () => {
-    expect(phase9Migration).toContain("create or replace function public.record_phase9_objective_event");
-    expect(phase9Migration).toContain("auth.role() is distinct from 'service_role'");
-    expect(phase9Migration).toMatch(/revoke all on function public\.record_phase9_objective_event[^;]*authenticated/i);
-  });
-
-  it("does not alter PRC subject weights or add unsupported competency records", () => {
-    expect(phase9Migration).not.toMatch(/update public\.exam_blueprint_subjects/i);
-    expect(phase9Migration).not.toMatch(/insert into public\.exam_competencies/i);
   });
 });
