@@ -76,4 +76,4 @@ Validated 3 Dec 2026 against CrimPrep-AI-Testing (`wuotozejmcgnqclsdufx`) with `
 - Unit tests passed 88/88; typecheck, lint, production build, and `npm audit` passed with zero vulnerabilities. Concurrent quota, provider-attempt accounting, settlement, and expiry tests passed.
 - Synthetic SQL/E2E fixtures and temporary quota users were cleaned up; read-only counts found zero remaining test subjects, materials, sessions, or quota users.
 
-No live provider calls were made. No production project was accessed or changed. Phase 8 was not started. Detailed PRC competency verification is a **pending enhancement** until official source documents are verified; no competency descriptions or subtopic allocations are fabricated.
+No live provider calls were made. No production project was accessed or changed. Phase 8 uses a separate local migration and was not remotely applied during Phase 7.5 closure. Detailed PRC competency verification is a **pending enhancement** until official source documents are verified; no competency descriptions or subtopic allocations are fabricated.

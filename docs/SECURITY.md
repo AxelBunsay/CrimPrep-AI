@@ -47,6 +47,16 @@
 - A single reservation attempt is settled at most once, and fallback/provider attempts are recorded by provider/model and usage unit.
 - Application quotas are operational safeguards, not guarantees of provider free-tier compliance.
 
+## Phase 8 assessment controls
+
+- Assessment mutations use owner-authenticated Server Actions and service-role-only, row-locked RPCs; authenticated users have no direct mutation grants.
+- Per-attempt public question snapshots are separated from protected answer-key snapshots. Authenticated users cannot read either the original answer table or assessment answer-key snapshot table.
+- Learning feedback is available only after the learner saves that question's response. Exam score rows and summaries are gated until submission or server-verified expiry.
+- Exam deadlines are generated and checked using PostgreSQL timestamps. Client timers cannot alter the stored deadline; late saves are rejected and submission is serialized/idempotent.
+- Objective scoring runs server-side. Multiple-response scoring uses exact-set equality, and unanswered items are counted separately.
+- Essay results remain pending until an evaluator writes a completed result. The deterministic evaluator is test-only and explicitly disclaims factual accuracy; live provider evaluation remains disabled until verified and wired through existing quota safeguards.
+- Migration `202612030003_phase8_assessment_engine.sql` is local only. Do not execute it remotely or use automated `db push` before review and deployment preparation.
+
 ## Phase 7 controls
 
 - Provider credentials are server-only and the default is `AI_ENABLED=false`.

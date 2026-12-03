@@ -66,6 +66,32 @@ describe("AI engine safeguards", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("requires a complete correct option set for multiple-response questions", () => {
+    const baseQuestion = {
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      type: "multiple_response",
+      question: "Which source concepts apply to the stated procedure?",
+      options: ["Authority", "Narrow scope", "Unrelated action"],
+      correctAnswer: "Authority",
+      explanation: "The source supports both authority and narrow scope.",
+      difficulty: "easy",
+      subjectReference: "Criminal Law",
+      sourceChunkIds: ["550e8400-e29b-41d4-a716-446655440001"],
+    };
+    const withSet = generatedReviewSchema.safeParse({
+      aiGenerated: true,
+      objectiveQuestions: [{ ...baseQuestion, correctAnswers: ["Authority", "Narrow scope"] }],
+      essayQuestions: [],
+    });
+    const missingSet = generatedReviewSchema.safeParse({
+      aiGenerated: true,
+      objectiveQuestions: [baseQuestion],
+      essayQuestions: [],
+    });
+    expect(withSet.success).toBe(true);
+    expect(missingSet.success).toBe(false);
+  });
+
   it("fails over to a later mock provider after a transient failure", async () => {
     const transient = new MockProvider("test-transient", [async () => { throw new AiProviderError("Temporary failure", "transient"); }]);
     const healthy = new MockProvider("test-healthy", [async () => ({ content: "{}", provider: "test", model: "mock" })]);

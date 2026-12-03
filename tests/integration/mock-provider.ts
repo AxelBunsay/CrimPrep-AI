@@ -36,6 +36,7 @@ export function createMockProviderResponse(configuration: PromptConfiguration): 
       question: "According to the selected synthetic source, which procedure is supported?",
       options,
       correctAnswer: options[0],
+      ...(type === "multiple_response" ? { correctAnswers: [options[0], options[1]] } : {}),
       acceptedAlternatives: ["A documented authority basis"],
       explanation: "The supplied synthetic source supports documented authority.",
       difficulty: "easy",

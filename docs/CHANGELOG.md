@@ -53,6 +53,13 @@
 - Kept detailed PRC competency integration pending official document verification. No mastery or passing prediction is implemented.
 - Documented local-to-Testing migration versions while preserving filenames; migration-history reconciliation is deferred to deployment preparation, with automated `db push` prohibited until approval. No SQL was replayed and no production project was changed.
 
+## Phase 8 - Interactive Assessment Engine (3 Dec 2026)
+
+- Added normalized Learning/Exam attempts, immutable question and protected answer snapshots, responses, server deadlines, objective scores, essay-evaluation states, summaries, subject breakdowns, and mistake history.
+- Added authenticated Learning Mode feedback, resumable attempts, timer-driven and manual Exam submission, post-submit results, and deterministic objective scoring with exact-set multiple-response matching.
+- Added provider-independent essay evaluation storage and a deterministic test-only mock; live provider evaluation remains disabled and factual accuracy is not claimed by the mock.
+- Prepared `supabase/migrations/202612030003_phase8_assessment_engine.sql` and rollback-only `tests/integration/phase8-postgres.sql` for review only. No remote migration was run.
+
 ## Phase 5 - Dashboard UI Refinement
 
 - Added a reusable authenticated application shell with desktop sidebar and mobile navigation.

@@ -24,6 +24,7 @@ const navigation = [
   { label: "Library", href: "/library", icon: Flashlight, enabled: true },
   { label: "PRC Coverage", href: "/tos", icon: ClipboardCheck, enabled: true },
   { label: "Review Studio", href: "/review", icon: BrainCircuit, enabled: true },
+  { label: "Learning Analytics", href: "/analytics", icon: BarChart3, enabled: true },
   { label: "Practice Quizzes", href: "#", icon: ClipboardCheck, enabled: false },
   { label: "Mock Exams", href: "#", icon: BarChart3, enabled: false },
   { label: "Flashcards", href: "#", icon: Flashlight, enabled: false },

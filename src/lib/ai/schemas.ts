@@ -6,6 +6,7 @@ export const objectiveQuestionSchema = z.object({
   question: z.string().trim().min(10).max(2000),
   options: z.array(z.string().trim().min(1).max(500)).min(2).max(8).optional(),
   correctAnswer: z.string().trim().min(1).max(500),
+  correctAnswers: z.array(z.string().trim().min(1).max(500)).min(1).max(8).optional(),
   acceptedAlternatives: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
   explanation: z.string().trim().min(10).max(3000),
   difficulty: z.enum(["easy", "intermediate", "hard"]),
@@ -17,6 +18,15 @@ export const objectiveQuestionSchema = z.object({
 }).superRefine((value, context) => {
   if (["multiple_choice", "multiple_response", "true_false"].includes(value.type) && !value.options) {
     context.addIssue({ code: "custom", path: ["options"], message: "This question type requires answer options." });
+  }
+  if (value.type === "multiple_response" && !value.correctAnswers?.length) {
+    context.addIssue({ code: "custom", path: ["correctAnswers"], message: "Multiple-response questions require the complete correct option set." });
+  }
+  if (value.type === "multiple_response" && value.correctAnswers?.some((answer) => !value.options?.includes(answer))) {
+    context.addIssue({ code: "custom", path: ["correctAnswers"], message: "Every correct response must match an available option." });
+  }
+  if (value.type !== "multiple_response" && value.correctAnswers?.length) {
+    context.addIssue({ code: "custom", path: ["correctAnswers"], message: "Only multiple-response questions may have a correct option set." });
   }
   if (value.type === "multiple_choice" && value.correctAnswer && value.options && !value.options.includes(value.correctAnswer)) {
     context.addIssue({ code: "custom", path: ["correctAnswer"], message: "The correct answer must match an option." });

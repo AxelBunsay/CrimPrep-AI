@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
+import { AssessmentLauncher } from "@/components/review/assessment-launcher";
 
 export default function GeneratedReviewPage({ params }: { params: Promise<{ id: string }> }) {
   return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-background"><p className="text-sm text-secondary">Loading review...</p></main>}><GeneratedReviewContent params={params} /></Suspense>;
@@ -31,6 +32,10 @@ async function GeneratedReviewContent({ params }: { params: Promise<{ id: string
         : await supabase.from("generated_questions").select("id,question_type,question_payload,pdf_pages,ambiguous").eq("job_id", job.id).eq("owner_id", user.id).order("created_at")
       : { data: [] };
     const questions = questionResult.data ?? [];
+    const { data: attempts } = await supabase.from("assessment_attempts")
+      .select("id,mode_code,status,started_at,submitted_at")
+      .eq("review_session_id", session.id).eq("owner_id", user.id)
+      .order("started_at", { ascending: false }).limit(10);
     const blueprintSubjectIds = isTosReview
       ? [...new Set(questions.flatMap((question) => "blueprint_subject_id" in question && question.blueprint_subject_id ? [question.blueprint_subject_id] : []))]
       : [];
@@ -58,6 +63,8 @@ async function GeneratedReviewContent({ params }: { params: Promise<{ id: string
           {isTosReview ? <p className="mt-3 inline-flex rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">PRC TOS-aligned practice only · not actual PRC examination questions</p> : null}
 
           {job ? <section className="mt-6 rounded-lg border border-border bg-card p-5"><div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold text-primary">Generation status</h2><span className="text-xs font-semibold uppercase text-highlight">{job.status}</span></div>{job.error_message ? <p className="mt-3 text-sm text-error">{job.error_message}</p> : null}</section> : null}
+
+          <AssessmentLauncher reviewSessionId={session.id} attempts={attempts ?? []} available={job?.status === "ready" && questions.length > 0} />
 
           {questions.length ? <section className="mt-6 grid gap-3">{questions.map((question, index) => {
             const payload = question.question_payload as Record<string, unknown>;
