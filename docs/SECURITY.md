@@ -27,7 +27,7 @@
 
 ## Phase 7 database-security controls
 
-- Migration `202612020004_ai_generation.sql` has not been applied.
+- CrimPrep-AI-Testing records the corrected Phase 7 generation migration as `20261202161137 phase7_ai_generation_corrected`; the local migration filename still requires version reconciliation.
 - Authenticated clients have `SELECT` only on owner-readable generation status, questions, usage, provider usage, and cache tables.
 - Clients receive no insert/update/delete grants on jobs, questions, answer keys, usage, provider usage, or cache.
 - System mutations execute only through `SECURITY DEFINER` RPCs that require the Supabase `service_role` context and an explicit non-null owner UUID.

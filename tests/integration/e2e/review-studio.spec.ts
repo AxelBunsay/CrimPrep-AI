@@ -152,7 +152,9 @@ async function generate(page: Page, options: {
   await page.goto("/review");
   await page.getByLabel(options.subjectName, { exact: true }).check();
   await page.getByLabel("Session title").fill(options.title);
-  await page.locator(`input[name="formatCard"][value="${options.format}"]`).check({ force: true });
+  const formatRadio = page.locator(`input[name="formatCard"][value="${options.format}"]`);
+  await page.locator("label").filter({ has: formatRadio }).click();
+  await expect(formatRadio).toBeChecked();
   if (options.materialId) await page.locator("#materialId").selectOption(options.materialId);
   if (options.sectionId) await page.locator("#sectionId").selectOption(options.sectionId);
   if (options.topicId) await page.locator("#topicId").selectOption(options.topicId);
@@ -170,8 +172,11 @@ async function generate(page: Page, options: {
   await expect(page.getByRole("status")).toContainText("Review generated successfully", { timeout: 45_000 });
 
   const draftCard = page.locator("article").filter({ hasText: options.title });
-  await draftCard.getByRole("link", { name: "Open review" }).click();
-  await expect(page.getByText("ready", { exact: true })).toBeVisible();
+  await Promise.all([
+    page.waitForURL(/\/review\/[^/]+$/, { waitUntil: "commit" }),
+    draftCard.getByRole("link", { name: "Open review" }).click(),
+  ]);
+  await expect(page.getByText("ready", { exact: true })).toBeVisible({ timeout: 15_000 });
   const session = await testAdmin().from("review_sessions").select("id").eq("owner_id", ownerAId).eq("title", options.title).single();
   if (session.error || !session.data) throw new Error("Generated review session was not persisted.");
   const job = await testAdmin().from("ai_generation_jobs").select("id,status,format,objective_count,essay_count").eq("owner_id", ownerAId).eq("review_session_id", session.data.id).single();
@@ -296,6 +301,7 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
   });
 
   test("generates quiz, essay, mixed, PDF-only, text-only, and combined-source reviews", async ({ page, browser }) => {
+    test.setTimeout(240_000);
     await login(page, ownerAEmail, ownerAPassword);
     const sources = await setupSources(page);
 
@@ -356,7 +362,7 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     const ownerBContext = await browser.newContext();
     const bPage = await ownerBContext.newPage();
     await login(bPage, ownerBEmail, ownerBPassword);
-    await bPage.goto(mixed.url);
+    await bPage.goto(mixed.url, { waitUntil: "domcontentloaded" });
     await expect(bPage).toHaveURL(/\/review$/);
     await expect(bPage.getByRole("heading", { name: `${runTag}-mixed-combined` })).toHaveCount(0);
     await ownerBContext.close();

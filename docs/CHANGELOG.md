@@ -39,11 +39,19 @@
 ## Phase 7 - Integration Closure (3 Dec 2026)
 
 - Corrected PL/pgSQL conditional closures in migration 004 and its integration assertion helper.
-- Added Phase 7.5 PRC Table of Specifications integration to the roadmap as proposed-only; official PRC references remain unverified and no TOS data was imported.
-- The user reports 33 PostgreSQL structural assertions and 24 PostgreSQL behavioral tests passed in CrimPrep-AI-Testing. This workspace did not independently rerun those live tests because the configured remote project could not be positively identified and no server-only service-role key was configured.
-- Local unit, build, and browser validation results are recorded in the Phase 7 integration testing guide; live provider use remains disabled.
+- The concurrent quota runner passed against CrimPrep-AI-Testing; the complete Phase 7/7.5 Playwright suite passed 10 cases with two scenario-specific skips, and mock failure/timeout cases passed separately.
+- Local lint, typecheck, 88 unit tests, production build, `npm audit`, and diff checks passed; live provider use remains disabled.
 - Added a server-side test-only mock injection gate bound to the exact test project ref, isolated concurrent quota runner, and separately gated authenticated Review Studio Playwright suite.
 - Fixed omitted quiz/essay count form values and linked extracted PDF/text chunks to selected chapter ranges for source coverage tests.
+
+## Phase 7.5 - PRC TOS Integration (3 Dec 2026)
+
+- Verified the six official subject weights from the PRC advisory dated 30 July 2025; stored linked and user-cited but unverified references with explicit statuses.
+- Added versioned blueprint/subject/source/competency schema, owner-RLS study-material mappings, version-pinned session allocations, and trusted question subject assignment.
+- Added deterministic weighted allocation, TOS Review mode, source-coverage feedback, material mapping controls, and a preliminary coverage dashboard.
+- Validated subject-level TOS integration against CrimPrep-AI-Testing; the corrected migration is recorded remotely as `20261202194624 phase75_prc_tos_corrected`.
+- Kept detailed PRC competency integration pending official document verification. No mastery or passing prediction is implemented.
+- Documented local-to-Testing migration versions while preserving filenames; migration-history reconciliation is deferred to deployment preparation, with automated `db push` prohibited until approval. No SQL was replayed and no production project was changed.
 
 ## Phase 5 - Dashboard UI Refinement
 

@@ -181,6 +181,6 @@ To fully discard the test environment, delete the isolated Supabase test project
 
 ## Actual Execution Evidence
 
-The project owner reports that migrations 001–004 were applied in the isolated CrimPrep-AI-Testing project and that 33 structural SQL assertions plus 24 live PostgreSQL behavioral tests passed. Those results are user-reported evidence and were not independently reproduced during the current workspace session.
+Workspace execution evidence (3 Dec 2026): `node ./tests/integration/concurrent-quota.mjs` passed all quota, provider-attempt, settlement, and expiry assertions against CrimPrep-AI-Testing. The complete Playwright suite passed 10 tests with 2 scenario-specific skips; the mock failure and mock timeout cases each passed separately. Unit tests passed 88/88; lint, typecheck, production build, and `npm audit` passed with zero vulnerabilities. External provider calls remained disabled.
 
-Current workspace verification (3 Dec 2026): local lint, typecheck, unit tests, production build, Playwright smoke tests, audit, and diff checks are run separately and reported in the session result. The concurrent runner and gated E2E suite are implemented, but live database concurrency and Review Studio generation were not run here: no `PHASE7_TEST_*` URL/key or owner credentials are present; the `.env` endpoint does not match the authorized ref; and `psql`, Docker, Podman, and the Supabase CLI are unavailable. Both runners fail closed on missing/mismatched prerequisites. No remote requests were sent.
+Phase 7.5 database-backed results, including the 16 SQL assertions and the applied Testing-project migration status, are recorded in [PHASE75_PRC_TOS.md](PHASE75_PRC_TOS.md). Never apply the migration to production.

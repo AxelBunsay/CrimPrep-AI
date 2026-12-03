@@ -91,6 +91,34 @@ describe("authentication validation", () => {
     expect(parseReviewFormData(essay).data).toMatchObject({ objectiveCount: 0, essayCount: 2 });
   });
 
+  it("keeps Custom Review as the default and validates PRC TOS selections independently", () => {
+    const makeForm = () => {
+      const form = new FormData();
+      form.set("title", "Synthetic Review");
+      form.set("format", "quiz");
+      form.set("difficulty", "easy");
+      form.set("language", "english");
+      form.append("objectiveType", "multiple_choice");
+      form.set("objectiveCount", "3");
+      return form;
+    };
+
+    const custom = makeForm();
+    custom.append("subjectId", "00000000-0000-4000-8000-000000000001");
+    expect(parseReviewFormData(custom)).toMatchObject({ success: true, data: { reviewMode: "custom" } });
+
+    const tos = makeForm();
+    tos.set("reviewMode", "prc_tos");
+    tos.set("examBlueprintId", "00000000-0000-4000-8000-000000000010");
+    tos.append("tosSubjectId", "00000000-0000-4000-8000-000000000011");
+    expect(parseReviewFormData(tos)).toMatchObject({ success: true, data: { reviewMode: "prc_tos", subjectIds: [] } });
+
+    const missingArea = makeForm();
+    missingArea.set("reviewMode", "prc_tos");
+    missingArea.set("examBlueprintId", "00000000-0000-4000-8000-000000000010");
+    expect(parseReviewFormData(missingArea).success).toBe(false);
+  });
+
   it("rejects invalid or empty review configurations", () => {
     expect(reviewSchema.safeParse({ title: "", format: "mixed", objectiveTypes: [], objectiveCount: 0, essayCount: 0, difficulty: "mixed", timed: false, language: "english", subjectIds: [] }).success).toBe(false);
   });

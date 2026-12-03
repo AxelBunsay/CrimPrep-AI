@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const profilesMigration = readFileSync("supabase/migrations/202612020003_profiles_backfill.sql", "utf8");
 const aiMigration = readFileSync("supabase/migrations/202612020004_ai_generation.sql", "utf8");
+const tosMigration = readFileSync("supabase/migrations/202612030002_prc_tos.sql", "utf8");
 
 describe("database migration security", () => {
   it("backfills a null-safe non-empty full name", () => {
@@ -116,5 +117,45 @@ describe("database migration security", () => {
 
   it("prevents cache answer-key fields", () => {
     expect(aiMigration).toContain("p_response_payload ? 'correctAnswer'");
+  });
+});
+
+describe("Phase 7.5 PRC TOS migration safeguards", () => {
+  it("seeds only the six cited official subject weights totaling 100 percent", () => {
+    const seedWeights = [...tosMigration.matchAll(/'([^']+)',\s*'[^']+',\s*(\d+\.\d+)::numeric,\s*\d+::smallint/g)];
+    expect(seedWeights.map((match) => [match[1], Number(match[2])])).toEqual([
+      ["criminal_law_jurisprudence", 20],
+      ["crime_detection_investigation", 20],
+      ["criminology", 20],
+      ["law_enforcement_administration", 15],
+      ["forensic_science", 15],
+      ["correctional_administration", 10],
+    ]);
+    expect(seedWeights.reduce((sum, match) => sum + Number(match[2]), 0)).toBe(100);
+    expect(tosMigration).not.toMatch(/insert into public\.exam_competencies/i);
+  });
+
+  it("makes official reference tables read-only for ordinary roles", () => {
+    expect(tosMigration).toMatch(/enable row level security/i);
+    expect(tosMigration).toMatch(/grant select on table public\.exam_blueprints[\s\S]*to authenticated, service_role/i);
+    expect(tosMigration).not.toMatch(/grant\s+(?:insert|update|delete)[^;]*public\.exam_(?:blueprints|blueprint_subjects|source_references|competencies)/i);
+    expect(tosMigration).toContain("verification_status = 'verified'");
+  });
+
+  it("keeps personal material mappings owner-isolated and competency references source-verifiable", () => {
+    expect(tosMigration).toMatch(/create policy "owners manage their material TOS mappings"[\s\S]*owner_id = \(select auth\.uid\(\)\)[\s\S]*materials m[\s\S]*m\.owner_id = \(select auth\.uid\(\)\)/i);
+    expect(tosMigration).toMatch(/create policy "owners read allocations on their review sessions"[\s\S]*auth\.uid\(\)/i);
+    expect(tosMigration).toMatch(/assign_tos_generated_question_reference[\s\S]*security definer[\s\S]*source outside its mapped subject area/i);
+    expect(tosMigration).not.toMatch(/generated_question_answers/i);
+  });
+
+  it("keeps review allocation writes server-only", () => {
+    expect(tosMigration).toMatch(/grant select on table public\.review_session_tos_subjects to authenticated/i);
+    expect(tosMigration).toMatch(/grant select, insert, update, delete on table public\.review_session_tos_subjects to service_role/i);
+    expect(tosMigration).toMatch(/revoke all on table public\.review_session_tos_subjects from authenticated/i);
+    expect(tosMigration).not.toMatch(/grant\s+(?:insert|update|delete)[^;]*public\.review_session_tos_subjects to authenticated/i);
+    expect(tosMigration).toContain("assert_verified_competency_has_source");
+    expect(tosMigration).toContain("Verified competencies require at least one verified source reference");
+    expect(tosMigration).toMatch(/on conflict \(blueprint_code, version\) do nothing/i);
   });
 });

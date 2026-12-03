@@ -15,7 +15,8 @@ type PromptConfiguration = {
   objectiveCount: number;
   essayCount: number;
   objectiveTypes: string[];
-  subjects: string[];
+  subjects?: string[];
+  subjectArea?: { name: string };
   sourceChunks: Array<{ id: string; page: number | null; content: string }>;
 };
 
@@ -38,7 +39,7 @@ export function createMockProviderResponse(configuration: PromptConfiguration): 
       acceptedAlternatives: ["A documented authority basis"],
       explanation: "The supplied synthetic source supports documented authority.",
       difficulty: "easy",
-      subjectReference: configuration.subjects[0] ?? "Synthetic study material",
+      subjectReference: configuration.subjects?.[0] ?? configuration.subjectArea?.name ?? "Synthetic study material",
       sourceChunkIds: [chunk.id],
       pdfPages: chunk.page === null ? [] : [chunk.page],
       flaggedAmbiguous: false,

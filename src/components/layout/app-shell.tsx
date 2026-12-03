@@ -22,6 +22,7 @@ const navigation = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, enabled: true },
   { label: "Subjects", href: "/subjects", icon: BookOpen, enabled: true },
   { label: "Library", href: "/library", icon: Flashlight, enabled: true },
+  { label: "PRC Coverage", href: "/tos", icon: ClipboardCheck, enabled: true },
   { label: "Review Studio", href: "/review", icon: BrainCircuit, enabled: true },
   { label: "Practice Quizzes", href: "#", icon: ClipboardCheck, enabled: false },
   { label: "Mock Exams", href: "#", icon: BarChart3, enabled: false },

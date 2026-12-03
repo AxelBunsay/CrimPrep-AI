@@ -23,9 +23,15 @@ Authentication uses cookie-based Supabase SSR utilities, Next.js Server Actions,
 
 Phase 7 adds a server-only generation action and `/review/[id]` confirmation route. Provider calls never originate in client code. Generation persists jobs and questions, while protected answer payloads have no authenticated `SELECT` grant.
 
-Phase 7 closure is conditional on isolated database integration: live results reported by the project owner are recorded separately from local checks. The local workspace did not connect to Supabase during the 3 Dec 2026 closure pass because the configured endpoint could not be verified as the named test project and the server-only service key was absent. `AI_ENABLED` remains false.
+Phase 7/7.5 closure verification on 3 Dec 2026 passed the concurrent quota runner, 10 sequential Playwright cases with two scenario-specific skips, separately run mock failure/timeout cases, 88 unit tests, lint, typecheck, production build, and `npm audit`. External AI remained disabled.
 
 Test-only generation injection is restricted to non-production Playwright runs, the fixed CrimPrep-AI-Testing project ref, explicit server environment flags, and a server-only service key. It is not enabled by client form data and is never used as a provider fallback.
+
+## Phase 7.5 PRC TOS
+
+The PRC TOS blueprint is versioned reference data. Authenticated users can read published blueprint weights and source verification states, but cannot mutate official records. Owner-scoped material mappings connect private study materials to official subject areas and, only when source-verified competency rows exist, competencies. Review sessions pin a blueprint version and store deterministic per-area objective/essay allocations. A database trigger assigns generated-question subject metadata from those slots and validates every source chunk against that owner’s mapping. Protected answers, existing quota RPCs, and Custom Review behavior remain unchanged.
+
+Only the six subject weights listed by the PRC advisory dated 30 July 2025 are verified and seeded. Detailed PRC competency verification is a pending enhancement until official documents are verified. CrimPrep-AI-Testing records the corrected TOS migration as `20261202194624 phase75_prc_tos_corrected`; preserve local migration filenames and defer migration-history reconciliation, including the combined permission migration, until deployment preparation. Automated `db push` is prohibited until reconciliation is complete and approved.
 
 ## Future essay assessment
 

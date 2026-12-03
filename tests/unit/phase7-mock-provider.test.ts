@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isPhase7MockGenerationAllowed, PHASE7_TEST_PROJECT_REF } from "../../src/lib/ai/test-mock-gate";
 import { TestOnlyMockProvider } from "../integration/mock-provider";
 import type { AiRequest } from "../../src/lib/ai/provider";
+import { allocateTosQuestions } from "../../src/lib/tos/allocation";
 
 const validEnvironment = {
   NODE_ENV: "development",
@@ -77,6 +78,47 @@ describe("Phase 7 mock provider isolation", () => {
     const textSourcedQuestion = [...parsed.objectiveQuestions, ...parsed.essayQuestions]
       .find((question) => question.sourceChunkIds[0].endsWith("11"));
     expect(textSourcedQuestion?.pdfPages).toEqual([]);
+  });
+
+  it("generates each TOS subject allocation only from that area's mapped source chunks", async () => {
+    for (const [name, value] of Object.entries(validEnvironment)) vi.stubEnv(name, value);
+    vi.stubEnv("AI_TEST_MOCK_SCENARIO", "success");
+    const subjects = [
+      { id: "law", name: "Criminal Law and Jurisprudence", weightPercentage: 20, sortOrder: 1 },
+      { id: "forensics", name: "Forensic Science", weightPercentage: 15, sortOrder: 2 },
+      { id: "corrections", name: "Correctional Administration", weightPercentage: 10, sortOrder: 3 },
+    ];
+    const allocations = allocateTosQuestions(7, 3, subjects);
+    const provider = new TestOnlyMockProvider();
+
+    for (const allocation of allocations) {
+      const sourceChunkId = crypto.randomUUID();
+      const objectiveCount = allocation.allocatedObjectiveCount;
+      const essayCount = allocation.allocatedEssayCount;
+      if (objectiveCount + essayCount === 0) continue;
+      const format = objectiveCount > 0 && essayCount > 0 ? "mixed" : objectiveCount > 0 ? "quiz" : "essay";
+      const request: AiRequest = {
+        messages: [{ role: "user", content: JSON.stringify({
+          format,
+          objectiveCount,
+          essayCount,
+          objectiveTypes: ["multiple_choice"],
+          subjects: [subjects.find((subject) => subject.id === allocation.id)!.name],
+          blueprint: { code: "PRC_LEC", version: 1 },
+          subjectArea: { code: allocation.id, officialWeightPercentage: allocation.weightPercentage },
+          sourceChunks: [{ id: sourceChunkId, page: null, content: `Synthetic verified study material for ${allocation.id}.` }],
+        }) }],
+      };
+      const response = await provider.complete(request);
+      const questions = JSON.parse(response.content) as {
+        objectiveQuestions: Array<{ sourceChunkIds: string[] }>;
+        essayQuestions: Array<{ sourceChunkIds: string[] }>;
+      };
+      expect(questions.objectiveQuestions).toHaveLength(objectiveCount);
+      expect(questions.essayQuestions).toHaveLength(essayCount);
+      expect([...questions.objectiveQuestions, ...questions.essayQuestions]
+        .every((question) => question.sourceChunkIds.length === 1 && question.sourceChunkIds[0] === sourceChunkId)).toBe(true);
+    }
   });
 
   it("fails deterministically for provider failure and aborts timeout requests", async () => {

@@ -25,13 +25,17 @@ AI generation remains disabled and is not part of Phase 6 completion.
 
 Implemented foundation: server-only provider interfaces, strict free-only defaults, Groq adapter, bounded fallback/circuit behavior, Zod output validation, source-grounded context assembly, generation jobs, protected answer storage, owner-isolated cache/usage tables, and Review Studio generation controls.
 
-Closure status (3 Dec 2026): source and local automated validation are complete. This closure run passed 73 unit tests, 7 standard Playwright smoke tests, lint, typecheck, production build, and audit (zero vulnerabilities). The isolated Phase 7 Playwright suite skipped all 5 scenarios because credentials/project identity were unavailable. The project owner previously reported 33 PostgreSQL structural assertions and 24 PostgreSQL behavioral checks passed in CrimPrep-AI-Testing; those were not independently rerun here.
+Closure update (3 Dec 2026): the concurrent quota runner passed its per-user, global, duplicate-request, provider-attempt, settlement, and expiry scenarios against CrimPrep-AI-Testing. The complete Phase 7/7.5 Playwright suite passed 10 tests with two scenario-specific skips; the mock failure and timeout scenarios passed in separate runs. All 88 unit tests, lint, typecheck, production build, and `npm audit` passed. AI remains disabled and no external provider calls were made.
 
-Remaining production gates: execute `tests/integration/concurrent-quota.mjs` and `npm run test:e2e:phase7` with the exact isolated-project environment and server-only test credentials; verify current provider models, free-tier eligibility, privacy terms, and quotas. Live AI remains disabled. PDF page chunks are linked to matching chapter ranges, and text chunks can be associated with a selected text chapter.
+Remaining production gates: verify current provider models, free-tier eligibility, privacy terms, and quotas before any live AI use. Live AI remains disabled.
 
-## Phase 7.5: PRC Table of Specifications Integration (proposed)
+## Phase 7.5: PRC Table of Specifications Integration
 
-Proposed scope only; no implementation has started. Verify official PRC source documents and publication dates before importing specifications. Candidate work includes versioned official examination blueprints for six criminology subject areas, weighted coverage, competency/topic mapping, TOS-aligned question generation, weighted mock examinations, competency-level performance tracking, and integration with existing custom review coverage. Do not treat unofficial or unverified blueprints as authoritative.
+Subject-level integration is verified against CrimPrep-AI-Testing. The versioned PRC_LEC v1 blueprint contains the six official subject areas and weights verified on the PRC advisory dated 30 July 2025. Weighted allocation, owner-scoped material mappings, safe TOS mock generation, and the preliminary coverage dashboard passed integration checks. The corrected remote migration is recorded as `20261202194624 phase75_prc_tos_corrected`; preserve all local migration filenames and defer history reconciliation, including the combined permission migration, until deployment preparation. Automated `db push` is prohibited until reconciliation is complete and approved.
+
+Verification boundary: the advisory itself is verified. Its linked Resolution No. 07 s. 2025 PDF could not be text-extracted, and the user-cited Resolutions No. 02 s. 2024 and No. 06 s. 2025 were not independently verified. These references remain labeled linked/unverified or unverified. Detailed PRC competency verification is a pending enhancement until official documents are verified. No competency descriptions, subtopic weights, cognitive distributions, or official question counts are seeded.
+
+The Testing schema and migration ledger were verified without replaying SQL. No Phase 8 or Phase 9 functionality is included.
 
 Learning Mode, Exam Mode, Smart Review, and essay scoring remain proposed for later phases.
 

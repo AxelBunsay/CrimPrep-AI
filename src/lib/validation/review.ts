@@ -33,6 +33,9 @@ export const sectionSchema = z.object({
 
 export const reviewSchema = z.object({
   title: z.string().trim().min(2).max(120),
+  reviewMode: z.enum(["custom", "prc_tos"]).default("custom"),
+  examBlueprintId: z.string().uuid().optional(),
+  tosSubjectIds: z.array(z.string().uuid()).optional(),
   format: z.enum(["quiz", "essay", "mixed"]),
   objectiveTypes: z.array(z.enum(["multiple_choice", "true_false", "identification", "multiple_response", "conceptual", "situational"])).max(6),
   objectiveCount: z.coerce.number().int().min(0).max(200),
@@ -42,13 +45,22 @@ export const reviewSchema = z.object({
   timeLimitMinutes: z.coerce.number().int().min(1).max(360).optional(),
   language: z.enum(["english", "filipino", "taglish"]),
   personalNotes: z.string().trim().max(5000).optional().or(z.literal("")),
-  subjectIds: z.array(z.string().uuid()).min(1),
+  subjectIds: z.array(z.string().uuid()),
   materialIds: z.array(z.string().uuid()).optional(),
   sectionIds: z.array(z.string().uuid()).optional(),
   topicIds: z.array(z.string().uuid()).optional(),
   pdfPageStart: z.coerce.number().int().min(1).optional(),
   pdfPageEnd: z.coerce.number().int().min(1).optional(),
 }).superRefine((value, ctx) => {
+  if (value.reviewMode === "custom" && value.subjectIds.length === 0) {
+    ctx.addIssue({ code: "custom", path: ["subjectIds"], message: "Select at least one owned subject." });
+  }
+  if (value.reviewMode === "prc_tos" && (!value.examBlueprintId || !value.tosSubjectIds?.length)) {
+    ctx.addIssue({ code: "custom", path: ["tosSubjectIds"], message: "Select a published blueprint and at least one official subject area." });
+  }
+  if (value.reviewMode === "custom" && (value.examBlueprintId || value.tosSubjectIds?.length)) {
+    ctx.addIssue({ code: "custom", path: ["reviewMode"], message: "TOS coverage fields require PRC TOS Review mode." });
+  }
   if (value.format !== "essay" && value.objectiveCount < 1) ctx.addIssue({ code: "custom", path: ["objectiveCount"], message: "Quiz formats require at least one objective question." });
   if (value.format !== "quiz" && value.essayCount < 1) ctx.addIssue({ code: "custom", path: ["essayCount"], message: "Essay formats require at least one essay question." });
   if (value.format !== "essay" && value.objectiveTypes.length === 0) ctx.addIssue({ code: "custom", path: ["objectiveTypes"], message: "Select at least one objective question type." });
@@ -60,6 +72,9 @@ export function parseReviewFormData(formData: FormData) {
   const format = String(formData.get("format") ?? "");
   return reviewSchema.safeParse({
     title: formData.get("title"),
+    reviewMode: formData.get("reviewMode") || "custom",
+    examBlueprintId: formData.get("examBlueprintId") || undefined,
+    tosSubjectIds: formData.getAll("tosSubjectId").map(String).filter(Boolean),
     format,
     objectiveTypes: format === "essay" ? [] : formData.getAll("objectiveType"),
     objectiveCount: format === "essay" ? 0 : formData.get("objectiveCount") ?? 0,
