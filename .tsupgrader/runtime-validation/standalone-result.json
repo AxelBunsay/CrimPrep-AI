@@ -1,0 +1,158 @@
+{
+  "planHash": "bb9abb9ece83dd55363d1756cf0ad4f943ec473ed188265728088741139fdd12",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-03T07:17:24.7897598Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E crimprep-ai@0.1.0 lint\r\n\u003E eslint\r\n\r\n",
+        "durationMs": 8168
+      },
+      {
+        "name": "typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E crimprep-ai@0.1.0 typecheck\r\n\u003E tsc --noEmit\r\n\r\n",
+        "durationMs": 4250
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E crimprep-ai@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 C:/Users/Axel Stephan Bunsay/Documents/projects/CrimPrep-AI\r\n\r\n\r\n Test Files  13 passed (13)\r\n      Tests  104 passed (104)\r\n   Start at  15:17:05\r\n   Duration  6.01s (environment 78%, setup 13%, tests 5%, import 3%, transform 1%, worker 1%)\r\n\r\nEnvironment  jsdom was created 13 times \u00B7 24.21s total, 78% of tracked time\r\n             create it once per worker with pool: \u0027vmThreads\u0027 (keeps per-file isolation) or isolate: false (shares it across files)\r\n             learn more: https://vitest.dev/guide/improving-performance#test-environments\r\n\r\n",
+        "durationMs": 7630,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 104,
+          "testsPassed": 104,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E crimprep-ai@0.1.0 build\r\n\u003E next build\r\n\r\n\u25B2 Next.js 16.4.6 (Turbopack)\r\n- Environments: .env.local, .env\r\n\u2713 Running next.config.ts took 54ms\r\n- Cache Components enabled\r\n- Partial Prefetching enabled\r\n\r\n  Creating an optimized production build ...\r\n\u2713 Compiled successfully in 1281ms\r\n  Running TypeScript ...\r\n  Finished TypeScript in 4.0s ...\r\n  Collecting page data using 7 workers ...\r\n  Generating static pages using 7 workers (0/18) ...\r\n  Generating static pages using 7 workers (4/18) \r\n  Generating static pages using 7 workers (8/18) \r\n  Generating static pages using 7 workers (13/18) \r\n\u2713 Generating static pages using 7 workers (18/18) in 922ms\r\n  Finalizing page optimization ...\r\n\r\nRoute (app)\r\n\u250C \u25CB /\r\n\u251C \u25CB /_not-found\r\n\u251C   /assessments/[attemptId]\r\n\u2502 \u2514 \u25D0 /assessments/[attemptId]\r\n\u251C   /assessments/[attemptId]/results\r\n\u2502 \u2514 \u25D0 /assessments/[attemptId]/results\r\n\u251C \u0192 /auth/callback\r\n\u251C \u25D0 /dashboard\r\n\u251C \u25CB /forgot-password\r\n\u251C \u25D0 /library\r\n\u251C \u25D0 /login\r\n\u251C \u25CB /register\r\n\u251C \u25D0 /review\r\n\u251C   /review/[id]\r\n\u2502 \u2514 \u25D0 /review/[id]\r\n\u251C \u25D0 /settings\r\n\u251C \u25D0 /subjects\r\n\u251C \u25D0 /tos\r\n\u2514 \u25D0 /update-password\r\n\r\n\r\n\u0192 Proxy (Middleware)\r\n\r\n\u25CB  (Static)             prerendered as static content\r\n\u25D0  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content\r\n\u0192  (Dynamic)            server-rendered on demand\r\n\r\n",
+        "durationMs": 10556
+      },
+      {
+        "name": "public-landing-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022en\u0022 class=\u0022h-full antialiased t0mrfW_variable font-sans\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/chunks/0wm6c8y-kf92d.css\u0022 data-precedence=\u0022next\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/310vm2bl3xxpt.js\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/1fr7q7fdd2uen.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/01t2i9pe5vz2-.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/3xtwi3odwn8u2.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/turbopack-077hmtqrhcoji.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/1qjrsp_gj1rjz.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/2h42sy17e-0af.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cmeta name=\u0022next-size-adjust\u0022 content=\u0022\u0022/\u003E\u003Ctitle\u003ECrimPrep AI\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Adaptive learning and board examination review for Philippine criminology learners.\u0022/\u003E\u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico?favicon.117ezoe8m31dk.ico\u0022 sizes=\u002248x48\u0022 type=\u0022image/x-icon\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/0cz1d0mv5g_q7.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody class=\u0022min-h-full flex flex-col\u0022\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003C!--\u0026--\u003E\u003Cmain class=\u0022relative flex min-h-screen flex-1 items-center overflow-hidden px-6 py-16 sm:px-10 lg:px-16\u0022\u003E\u003Cdiv class=\u0022ambient-grid absolute inset-0\u0022 aria-hidden=\u0022true\u0022\u003E\u003C/div\u003E\u003Csection class=\u0022relative mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[1.15fr_.85fr] lg:items-center\u0022\u003E\u003Cdiv\u003E\u003Cdiv class=\u0022mb-7 flex items-center gap-3\u0022\u003E\u003Cdiv class=\u0022grid size-11 place-items-center rounded-lg border border-violet-400/30 bg-violet-500/10 text-violet-300\u0022\u003E\u003Csvg xmlns=\u0022http://www.w3.org/2000/svg\u0022 width=\u002222\u0022 height=\u002222\u0022 viewBox=\u00220 0 24 24\u0022 fill=\u0022none\u0022 stroke=\u0022currentColor\u0022 stroke-width=\u00222\u0022 stroke-linecap=\u0022round\u0022 stroke-linejoin=\u0022round\u0022 class=\u0022lucide lucide-shield-check\u0022 aria-hidden=\u0022true\u0022\u003E\u003Cpath d=\u0022M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022m9 12 2 2 4-4\u0022\u003E\u003C/path\u003E\u003C/svg\u003E\u003C/div\u003E\u003Cspan class=\u0022text-sm font-semibold tracking-[0.16em] text-highlight\u0022\u003ECRIMPREP AI\u003C/span\u003E\u003C/div\u003E\u003Ch1 class=\u0022max-w-3xl text-4xl font-semibold leading-tight text-primary sm:text-6xl\u0022\u003ELearn with purpose.\u003Cbr/\u003EReview with confidence.\u003C/h1\u003E\u003Cp class=\u0022mt-6 max-w-xl text-lg leading-8 text-secondary\u0022\u003EAdaptive learning and examination preparation for Philippine criminology reviewers, built around subjects, progress, and deliberate practice.\u003C/p\u003E\u003Cdiv class=\u0022mt-9 flex flex-wrap items-center gap-3\u0022\u003E\u003Ca class=\u0022group inline-flex h-12 items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-primary transition-colors hover:bg-hover\u0022 href=\u0022/register\u0022\u003EExplore the foundation\u003Csvg xmlns=\u0022http://www.w3.org/2000/svg\u0022 width=\u002217\u0022 height=\u002217\u0022 viewBox=\u00220 0 24 24\u0022 fill=\u0022none\u0022 stroke=\u0022currentColor\u0022 stroke-width=\u00222\u0022 stroke-linecap=\u0022round\u0022 stroke-linejoin=\u0022round\u0022 class=\u0022lucide lucide-arrow-right transition-transform group-hover:translate-x-0.5\u0022 aria-hidden=\u0022true\u0022\u003E\u003Cpath d=\u0022M5 12h14\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022m12 5 7 7-7 7\u0022\u003E\u003C/path\u003E\u003C/svg\u003E\u003C/a\u003E\u003Cspan class=\u0022text-sm font-medium text-secondary\u0022\u003ELearn. Adapt. Achieve.\u003C/span\u003E\u003C/div\u003E\u003C/div\u003E\u003Cdiv id=\u0022foundation\u0022 class=\u0022grid gap-4 sm:grid-cols-2 lg:grid-cols-1\u0022\u003E\u003Carticle class=\u0022glass-card p-5\u0022\u003E\u003Csvg xmlns=\u0022http://www.w3.org/2000/svg\u0022 width=\u002220\u0022 height=\u002220\u0022 viewBox=\u00220 0 24 24\u0022 fill=\u0022none\u0022 stroke=\u0022currentColor\u0022 stroke-width=\u00222\u0022 stroke-linecap=\u0022round\u0022 stroke-linejoin=\u0022round\u0022 class=\u0022lucide lucide-book-open text-violet-300\u0022 aria-hidden=\u0022true\u0022\u003E\u003Cpath d=\u0022M12 5v16\u0022\u003E\u003C/path\u003E\u003Cpath d=\u0022M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z\u0022\u003E\u003C/path\u003E\u003C/svg\u003E\u003Ch2 class=\u0022mt-4 text-base font-semibold text-primary\u0022\u003EStructured review\u003C/h2\u003E\u003Cp class=\u0022mt-2 text-sm leading-6 text-secondary\u0022\u003ECustom subjects, focused topics, and review materials organized for steady preparation.\u003C/p\u003E\u003C/article\u003E\u003Carticle class=\u0022glass-card p-5\u0022\u003E\u003Csvg xmlns=\u0022http://www.\n\u2026[truncated]",
+        "durationMs": 2016
+      }
+    ],
+    "executions": [
+      {
+        "source": "lint",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "C:\\Users\\Axel Stephan Bunsay\\Documents\\projects\\CrimPrep-AI",
+        "env": {
+          "AI_ENABLED": "false"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "typecheck",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "typecheck"
+        ],
+        "cwd": "C:\\Users\\Axel Stephan Bunsay\\Documents\\projects\\CrimPrep-AI",
+        "env": {
+          "AI_ENABLED": "false"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\Axel Stephan Bunsay\\Documents\\projects\\CrimPrep-AI",
+        "env": {
+          "AI_ENABLED": "false"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\Axel Stephan Bunsay\\Documents\\projects\\CrimPrep-AI",
+        "env": {
+          "AI_ENABLED": "false"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "public-landing-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "start",
+          "--",
+          "--port",
+          "3012"
+        ],
+        "cwd": "C:\\Users\\Axel Stephan Bunsay\\Documents\\projects\\CrimPrep-AI",
+        "env": {
+          "AI_ENABLED": "false"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

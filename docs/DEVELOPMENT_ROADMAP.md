@@ -25,9 +25,31 @@ AI generation remains disabled and is not part of Phase 6 completion.
 
 Implemented foundation: server-only provider interfaces, strict free-only defaults, Groq adapter, bounded fallback/circuit behavior, Zod output validation, source-grounded context assembly, generation jobs, protected answer storage, owner-isolated cache/usage tables, and Review Studio generation controls.
 
-Not live-verified: Groq account eligibility, current model availability, quotas, terms, privacy, Cloudflare, OpenRouter, Ollama connectivity, or remote migration execution.
+Closure update (3 Dec 2026): the concurrent quota runner passed its per-user, global, duplicate-request, provider-attempt, settlement, and expiry scenarios against CrimPrep-AI-Testing. The complete Phase 7/7.5 Playwright suite passed 10 tests with two scenario-specific skips; the mock failure and timeout scenarios passed in separate runs. All 88 unit tests, lint, typecheck, production build, and `npm audit` passed. AI remains disabled and no external provider calls were made.
+
+Remaining production gates: verify current provider models, free-tier eligibility, privacy terms, and quotas before any live AI use. Live AI remains disabled.
+
+## Phase 7.5: PRC Table of Specifications Integration
+
+Subject-level integration is verified against CrimPrep-AI-Testing. The versioned PRC_LEC v1 blueprint contains the six official subject areas and weights verified on the PRC advisory dated 30 July 2025. Weighted allocation, owner-scoped material mappings, safe TOS mock generation, and the preliminary coverage dashboard passed integration checks. The corrected remote migration is recorded as `20261202194624 phase75_prc_tos_corrected`; preserve all local migration filenames and defer history reconciliation, including the combined permission migration, until deployment preparation. Automated `db push` is prohibited until reconciliation is complete and approved.
+
+Verification boundary: the advisory itself is verified. Its linked Resolution No. 07 s. 2025 PDF could not be text-extracted, and the user-cited Resolutions No. 02 s. 2024 and No. 06 s. 2025 were not independently verified. These references remain labeled linked/unverified or unverified. Detailed PRC competency verification is a pending enhancement until official documents are verified. No competency descriptions, subtopic weights, cognitive distributions, or official question counts are seeded.
+
+The Testing schema and migration ledger were verified without replaying SQL. Phase 8 is scoped separately and its local migration remains unapplied pending review. Automated `db push` remains prohibited until migration-history reconciliation is complete and approved. No Phase 9 functionality is included.
+
+## Phase 8: Interactive Assessment Engine
+
+Implemented locally: normalized assessment modes, owner-linked attempts and question/key snapshots, responses, server deadlines, objective scores, essay-evaluation states, summaries, subject summaries, and mistake-review history. Learning Mode provides per-question feedback after an answer; Exam Mode withholds results until server-authoritative submission. Objective scoring uses deterministic normalization and exact-set matching for multiple responses.
+
+Validation boundary: objective scoring and deterministic essay mock evaluation are covered by unit tests. Phase 8 Playwright and SQL integration tests require the reviewed migration and an owner-owned ready review fixture in the isolated Testing project. No migration was executed remotely. The test-only essay evaluator does not verify factual accuracy; real provider-backed essay evaluation remains pending provider review, quota integration, and explicit verification. Phase 9 is not started.
 
 Learning Mode, Exam Mode, Smart Review, and essay scoring remain proposed for later phases.
+
+## Phase 9: Adaptive Learning and Analytics
+
+Foundation implementation is in progress on `development`. Phase 9 reuses submitted Phase 8 objective records and does not include essay scores or mock/provider essay evaluations in mastery estimates. The proposed schema adds owner-isolated learning events, mastery snapshots, spaced-repetition schedules, difficulty preferences, smart-review recommendations, and study plans.
+
+Remote migration execution remains prohibited until local and database review are complete. No Phase 10 functionality is included.
 
 ## Future review modes
 

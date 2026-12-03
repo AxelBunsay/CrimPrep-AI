@@ -46,7 +46,7 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function completeWithFallback(configuration: AiConfiguration, request: AiRequest, providerOverride?: AiProvider[], onAttempt?: (provider: string, model: string, outcome: "attempted" | "settled" | "failed") => void | Promise<void>): Promise<AiResponse> {
+export async function completeWithFallback(configuration: AiConfiguration, request: AiRequest, providerOverride?: AiProvider[], onAttempt?: (attemptId: string, provider: string, model: string, outcome: "attempted" | "settled" | "failed") => void | Promise<void>): Promise<AiResponse> {
   if (!configuration.enabled) throw new AiProviderError("AI generation is disabled.", "configuration");
 
   const providers = providerOverride ?? buildProviders(configuration);
@@ -63,7 +63,8 @@ export async function completeWithFallback(configuration: AiConfiguration, reque
 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         if (controller.signal.aborted || Date.now() >= deadline) throw new AiProviderError("AI generation exceeded the overall request deadline.", "timeout");
-        await onAttempt?.(provider.name, configuration.primaryModel ?? provider.name, "attempted");
+        const attemptId = crypto.randomUUID();
+        await onAttempt?.(attemptId, provider.name, configuration.primaryModel ?? provider.name, "attempted");
         try {
           const response = await Promise.race([
             provider.complete({ ...request, signal: controller.signal }),
@@ -71,12 +72,12 @@ export async function completeWithFallback(configuration: AiConfiguration, reque
               controller.signal.addEventListener("abort", () => reject(new AiProviderError("AI generation exceeded the overall request deadline.", "timeout")), { once: true });
             }),
           ]);
-          await onAttempt?.(provider.name, response.model, "settled");
+          await onAttempt?.(attemptId, provider.name, response.model, "settled");
           return response;
         } catch (error) {
           lastError = error instanceof Error ? error : new Error("Provider request failed.");
           const providerError = error instanceof AiProviderError ? error : null;
-          await onAttempt?.(provider.name, configuration.primaryModel ?? provider.name, "failed");
+          await onAttempt?.(attemptId, provider.name, configuration.primaryModel ?? provider.name, "failed");
           if (providerError?.kind === "authentication" || providerError?.kind === "configuration" || providerError?.kind === "content") break;
 
           openProviderCircuit(provider.name, providerError?.kind === "rate_limit" ? 300_000 : 60_000);

@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 
 const profilesMigration = readFileSync("supabase/migrations/202612020003_profiles_backfill.sql", "utf8");
 const aiMigration = readFileSync("supabase/migrations/202612020004_ai_generation.sql", "utf8");
+const tosMigration = readFileSync("supabase/migrations/202612030002_prc_tos.sql", "utf8");
+const assessmentMigration = readFileSync("supabase/migrations/202612030003_phase8_assessment_engine.sql", "utf8");
+const phase9Migration = readFileSync("supabase/migrations/202612040001_phase9_adaptive_learning.sql", "utf8");
 
 describe("database migration security", () => {
   it("backfills a null-safe non-empty full name", () => {
@@ -57,6 +60,16 @@ describe("database migration security", () => {
     expect(aiMigration).toContain("make_interval(mins => c.window_minutes)");
   });
 
+  it("uses END IF for PLpgSQL conditionals and END for function boundaries", () => {
+    const migrationLines = aiMigration.split(/\r?\n/);
+    for (const line of migrationLines) {
+      const stripped = line.trim();
+      if (/^if\s+.+\bthen\b.*\bend;$/.test(stripped) && !/^if\s+tg_op/.test(stripped)) {
+        throw new Error(`Invalid one-line IF closure: ${stripped}`);
+      }
+    }
+  });
+
   it("prevents direct ready transitions and requires exact settlement matches", () => {
     expect(aiMigration).toContain("p_status = 'ready'");
     expect(aiMigration).toContain("and job_id = p_job_id");
@@ -87,7 +100,138 @@ describe("database migration security", () => {
     expect(aiMigration).toContain("where job_id = p_job_id and status = 'reserved'");
   });
 
+  it("validates individual PDF source chunks and cache fingerprints", () => {
+    expect(aiMigration).toContain("c.id = any(coalesce(new.source_chunk_ids, '{}'))");
+    expect(aiMigration).toContain("p_source_fingerprint is distinct from j.source_fingerprint");
+    expect(aiMigration).toContain("jsonb_typeof(p_response_payload->'objectiveCount')");
+  });
+
+  it("uses immutable provider attempt accounting", () => {
+    expect(aiMigration).toContain("attempt_status text not null");
+    if (aiMigration.includes("on conflict (attempt_id) do update")) {
+      throw new Error("Provider attempt accounting must not use a no-op conflict update.");
+    }
+  });
+
+  it("requires eligible generation-job statuses for reservations", () => {
+    expect(aiMigration).toContain("j.status in ('queued', 'generating')");
+  });
+
   it("prevents cache answer-key fields", () => {
     expect(aiMigration).toContain("p_response_payload ? 'correctAnswer'");
+  });
+});
+
+describe("Phase 7.5 PRC TOS migration safeguards", () => {
+  it("seeds only the six cited official subject weights totaling 100 percent", () => {
+    const seedWeights = [...tosMigration.matchAll(/'([^']+)',\s*'[^']+',\s*(\d+\.\d+)::numeric,\s*\d+::smallint/g)];
+    expect(seedWeights.map((match) => [match[1], Number(match[2])])).toEqual([
+      ["criminal_law_jurisprudence", 20],
+      ["crime_detection_investigation", 20],
+      ["criminology", 20],
+      ["law_enforcement_administration", 15],
+      ["forensic_science", 15],
+      ["correctional_administration", 10],
+    ]);
+    expect(seedWeights.reduce((sum, match) => sum + Number(match[2]), 0)).toBe(100);
+    expect(tosMigration).not.toMatch(/insert into public\.exam_competencies/i);
+  });
+
+  it("makes official reference tables read-only for ordinary roles", () => {
+    expect(tosMigration).toMatch(/enable row level security/i);
+    expect(tosMigration).toMatch(/grant select on table public\.exam_blueprints[\s\S]*to authenticated, service_role/i);
+    expect(tosMigration).not.toMatch(/grant\s+(?:insert|update|delete)[^;]*public\.exam_(?:blueprints|blueprint_subjects|source_references|competencies)/i);
+    expect(tosMigration).toContain("verification_status = 'verified'");
+  });
+
+  it("keeps personal material mappings owner-isolated and competency references source-verifiable", () => {
+    expect(tosMigration).toMatch(/create policy "owners manage their material TOS mappings"[\s\S]*owner_id = \(select auth\.uid\(\)\)[\s\S]*materials m[\s\S]*m\.owner_id = \(select auth\.uid\(\)\)/i);
+    expect(tosMigration).toMatch(/create policy "owners read allocations on their review sessions"[\s\S]*auth\.uid\(\)/i);
+    expect(tosMigration).toMatch(/assign_tos_generated_question_reference[\s\S]*security definer[\s\S]*source outside its mapped subject area/i);
+    expect(tosMigration).not.toMatch(/generated_question_answers/i);
+  });
+
+  it("keeps review allocation writes server-only", () => {
+    expect(tosMigration).toMatch(/grant select on table public\.review_session_tos_subjects to authenticated/i);
+    expect(tosMigration).toMatch(/grant select, insert, update, delete on table public\.review_session_tos_subjects to service_role/i);
+    expect(tosMigration).toMatch(/revoke all on table public\.review_session_tos_subjects from authenticated/i);
+    expect(tosMigration).not.toMatch(/grant\s+(?:insert|update|delete)[^;]*public\.review_session_tos_subjects to authenticated/i);
+    expect(tosMigration).toContain("assert_verified_competency_has_source");
+    expect(tosMigration).toContain("Verified competencies require at least one verified source reference");
+    expect(tosMigration).toMatch(/on conflict \(blueprint_code, version\) do nothing/i);
+  });
+});
+
+describe("Phase 8 assessment migration safeguards", () => {
+  it("creates owner-linked attempts, ordered question snapshots, timers, summaries, and mistake history", () => {
+    for (const table of [
+      "assessment_modes", "assessment_attempts", "assessment_attempt_questions", "assessment_responses",
+      "assessment_attempt_answer_keys", "assessment_objective_scores", "assessment_essay_evaluations", "assessment_timers",
+      "assessment_summaries", "assessment_subject_summaries", "mistake_review_history",
+    ]) expect(assessmentMigration).toContain(`create table if not exists public.${table}`);
+    expect(assessmentMigration).toContain("foreign key (review_session_id, owner_id)");
+    expect(assessmentMigration).toContain("question_payload ? 'correctAnswer'");
+    expect(assessmentMigration).toContain("deadline_at timestamptz not null");
+    expect(assessmentMigration).toContain("assessment_attempt_answer_keys");
+    expect(assessmentMigration).toContain("essay_unanswered_count integer not null");
+  });
+
+  it("keeps all attempt mutations server-only and gates Exam scores until terminal state", () => {
+    expect(assessmentMigration).toMatch(/grant select, insert, update, delete on public\.assessment_modes[\s\S]*to service_role/i);
+    expect(assessmentMigration).toMatch(/create policy "owners read authorized objective feedback"[\s\S]*a\.status in \('submitted', 'expired'\)[\s\S]*a\.mode_code = 'learning'/i);
+    expect(assessmentMigration).toContain("auth.role() is distinct from 'service_role'");
+    expect(assessmentMigration).toContain("assessment_attempt_answer_keys answer");
+    expect(assessmentMigration).toContain("for update");
+    expect(assessmentMigration).toContain("deadline_at <= clock_timestamp()");
+    expect(assessmentMigration).toContain("attempt_closed");
+  });
+
+  it("uses exact-set scoring and leaves pending essay totals unscored", () => {
+    expect(assessmentMigration).toContain("submitted_values = expected_values");
+    expect(assessmentMigration).toContain("evaluation_status in ('pending', 'failed')");
+    expect(assessmentMigration).toContain("then null");
+    expect(assessmentMigration).toContain("evaluation_status in ('pending', 'completed', 'failed', 'unanswered')");
+  });
+
+  it("restricts protected-key feedback to Learning responses or submitted attempts", () => {
+    expect(assessmentMigration).toMatch(/create policy "owners read authorized objective feedback"[\s\S]*a\.mode_code = 'learning' and answered/i);
+    expect(assessmentMigration).toContain("public.generated_question_answers answer");
+    expect(assessmentMigration).toMatch(/create policy "owners read submitted essay evaluations"[\s\S]*a.status in \('submitted', 'expired'\)/i);
+    expect(assessmentMigration).not.toMatch(/grant\s+(?:insert|update|delete)[^;]*to authenticated/i);
+  });
+});
+
+describe("Phase 9 adaptive learning migration safeguards", () => {
+  it("creates owner-isolated learning, mastery, repetition, review, and planning tables", () => {
+    for (const table of [
+      "learning_events", "mastery_snapshots", "difficulty_preferences",
+      "spaced_repetition_items", "smart_review_recommendations",
+      "study_plans", "study_plan_days",
+    ]) expect(phase9Migration).toContain(`create table if not exists public.${table}`);
+  });
+
+  it("requires owner RLS and limits ordinary-role writes", () => {
+    expect(phase9Migration).toMatch(/alter table public\.learning_events enable row level security/i);
+    expect(phase9Migration).toMatch(/create policy "owners read learning events"[\s\S]*owner_id = \(select auth\.uid\(\)\)/i);
+    expect(phase9Migration).toMatch(/grant select on public\.learning_events[\s\S]*to authenticated/i);
+    expect(phase9Migration).toMatch(/grant insert, update, delete on public\.difficulty_preferences, public\.study_plans[\s\S]*to authenticated/i);
+    expect(phase9Migration).not.toMatch(/grant\s+(insert|update|delete)[^;]*learning_events/i);
+  });
+
+  it("deduplicates objective learning events and treats repeated exposure safely", () => {
+    expect(phase9Migration).toContain("unique (owner_id, event_key)");
+    expect(phase9Migration).toContain("objective:");
+    expect(phase9Migration).toContain("on conflict (owner_id, event_key) do nothing");
+  });
+
+  it("keeps trusted analytics mutation RPCs service-role-only", () => {
+    expect(phase9Migration).toContain("create or replace function public.record_phase9_objective_event");
+    expect(phase9Migration).toContain("auth.role() is distinct from 'service_role'");
+    expect(phase9Migration).toMatch(/revoke all on function public\.record_phase9_objective_event[^;]*authenticated/i);
+  });
+
+  it("does not alter PRC subject weights or add unsupported competency records", () => {
+    expect(phase9Migration).not.toMatch(/update public\.exam_blueprint_subjects/i);
+    expect(phase9Migration).not.toMatch(/insert into public\.exam_competencies/i);
   });
 });

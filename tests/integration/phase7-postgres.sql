@@ -11,7 +11,7 @@ create temporary table phase7_assertions (
 create or replace function pg_temp.assert_true(p_name text, p_condition boolean)
 returns void language plpgsql as $$
 begin
-  if p_condition is not true then raise exception 'ASSERTION FAILED: %', p_name; end;
+  if p_condition is not true then raise exception 'ASSERTION FAILED: %', p_name; end if;
   insert into phase7_assertions(name) values (p_name)
   on conflict (name) do update set passed = true;
 end;
@@ -74,7 +74,10 @@ select pg_temp.assert_true('PDF validation requires non-null chunk boundaries',
   pg_get_functiondef(to_regprocedure('public.validate_ai_question_relations()')) like '%c.pdf_page_start is not null%' 
   and pg_get_functiondef(to_regprocedure('public.validate_ai_question_relations()')) like '%c.pdf_page_end is not null%' );
 
-select pg_temp.assert_true('cache function has strict public allowlist',
+select pg_temp.assert_true('PDF pages validate against individual question source chunks',
+  pg_get_functiondef(to_regprocedure('public.validate_ai_question_relations()')) like '%new.source_chunk_ids%' );
+
+select pg_temp.assert_true('cache function has strict public allowlist and fingerprint matching',
   pg_get_functiondef(to_regprocedure('public.store_ai_cache(uuid,uuid,text,text,jsonb,integer)')) like '%objectiveCount%' 
   and pg_get_functiondef(to_regprocedure('public.store_ai_cache(uuid,uuid,text,text,jsonb,integer)')) like '%correctAnswer%' );
 

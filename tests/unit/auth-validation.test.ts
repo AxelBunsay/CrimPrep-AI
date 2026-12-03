@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loginSchema, passwordSchema, profileSchema, registerSchema, recoverySchema } from "../../src/lib/validation/auth";
 import { getSupabaseConfig } from "../../src/lib/supabase/config";
-import { materialSchema, reviewSchema, sectionSchema, subjectSchema } from "../../src/lib/validation/review";
+import { materialSchema, parseReviewFormData, reviewSchema, sectionSchema, subjectSchema } from "../../src/lib/validation/review";
 
 describe("authentication validation", () => {
   it("accepts a strong password", () => {
@@ -68,6 +68,55 @@ describe("authentication validation", () => {
     expect(reviewSchema.safeParse({ ...base, format: "quiz", objectiveTypes: ["multiple_choice"], objectiveCount: 20, essayCount: 0 }).success).toBe(true);
     expect(reviewSchema.safeParse({ ...base, format: "essay", objectiveTypes: [], objectiveCount: 0, essayCount: 2 }).success).toBe(true);
     expect(reviewSchema.safeParse({ ...base, format: "mixed", objectiveTypes: ["multiple_choice"], objectiveCount: 10, essayCount: 2 }).success).toBe(true);
+  });
+
+  it("normalizes omitted format-specific question counts from submitted form data", () => {
+    const makeForm = (format: string) => {
+      const form = new FormData();
+      form.set("title", "Synthetic Review");
+      form.set("format", format);
+      form.set("difficulty", "easy");
+      form.set("language", "english");
+      form.append("subjectId", "00000000-0000-4000-8000-000000000001");
+      return form;
+    };
+
+    const quiz = makeForm("quiz");
+    quiz.append("objectiveType", "multiple_choice");
+    quiz.set("objectiveCount", "3");
+    expect(parseReviewFormData(quiz).data).toMatchObject({ objectiveCount: 3, essayCount: 0 });
+
+    const essay = makeForm("essay");
+    essay.set("essayCount", "2");
+    expect(parseReviewFormData(essay).data).toMatchObject({ objectiveCount: 0, essayCount: 2 });
+  });
+
+  it("keeps Custom Review as the default and validates PRC TOS selections independently", () => {
+    const makeForm = () => {
+      const form = new FormData();
+      form.set("title", "Synthetic Review");
+      form.set("format", "quiz");
+      form.set("difficulty", "easy");
+      form.set("language", "english");
+      form.append("objectiveType", "multiple_choice");
+      form.set("objectiveCount", "3");
+      return form;
+    };
+
+    const custom = makeForm();
+    custom.append("subjectId", "00000000-0000-4000-8000-000000000001");
+    expect(parseReviewFormData(custom)).toMatchObject({ success: true, data: { reviewMode: "custom" } });
+
+    const tos = makeForm();
+    tos.set("reviewMode", "prc_tos");
+    tos.set("examBlueprintId", "00000000-0000-4000-8000-000000000010");
+    tos.append("tosSubjectId", "00000000-0000-4000-8000-000000000011");
+    expect(parseReviewFormData(tos)).toMatchObject({ success: true, data: { reviewMode: "prc_tos", subjectIds: [] } });
+
+    const missingArea = makeForm();
+    missingArea.set("reviewMode", "prc_tos");
+    missingArea.set("examBlueprintId", "00000000-0000-4000-8000-000000000010");
+    expect(parseReviewFormData(missingArea).success).toBe(false);
   });
 
   it("rejects invalid or empty review configurations", () => {

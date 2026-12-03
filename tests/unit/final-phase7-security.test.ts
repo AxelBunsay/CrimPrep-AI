@@ -92,11 +92,19 @@ describe("Phase 7 final functional and security corrections", () => {
     let attempted = 0;
     const transient = new MockProvider("first", async () => { attempted += 1; throw new AiProviderError("Temporary", "transient"); });
     const result = new MockProvider("fallback", async () => { attempted += 1; return { content: "{}", provider: "fallback", model: "mock" }; });
-    const attempts: string[] = [];
-    const response = await completeWithFallback({ ...configuration, requestTimeoutMs: 2000 }, { messages: [{ role: "user", content: "test" }] }, [transient, result], async (provider, _model, outcome) => { if (outcome === "attempted") attempts.push(provider); });
+    const attempts: Array<{ id: string; provider: string; outcome: string }> = [];
+    const response = await completeWithFallback({ ...configuration, requestTimeoutMs: 2000 }, { messages: [{ role: "user", content: "test" }] }, [transient, result], async (id, provider, _model, outcome) => { attempts.push({ id, provider, outcome }); });
     expect(response.provider).toBe("fallback");
     expect(attempted).toBe(3);
-    expect(attempts).toEqual(["first", "first", "fallback"]);
+    expect(attempts.filter((entry) => entry.outcome === "attempted").map((entry) => entry.provider)).toEqual(["first", "first", "fallback"]);
+    const requestIds = new Set(attempts.map((entry) => entry.id));
+    expect(requestIds.size).toBe(3);
+    for (const id of requestIds) {
+      const requestEvents = attempts.filter((entry) => entry.id === id);
+      expect(requestEvents).toHaveLength(2);
+      expect(requestEvents.some((entry) => entry.outcome === "attempted")).toBe(true);
+      expect(requestEvents.some((entry) => entry.outcome === "failed" || entry.outcome === "settled")).toBe(true);
+    }
   });
 
   it("enforces the shared deadline", async () => {
@@ -115,7 +123,7 @@ describe("Phase 7 final functional and security corrections", () => {
     expect(aiMigration).toContain("ai_jobs_active_duplicate_idx");
     expect(aiMigration).toContain("Protected grading fields must not be stored");
     expect(aiMigration).toContain("p_response_payload ? 'correctAnswer'");
-    expect(aiMigration).toContain("if current_status = 'generating' and p_status not in ('failed', 'abandoned') then return false; end;");
+    expect(aiMigration).toContain("if current_status = 'generating' and p_status not in ('failed', 'abandoned') then return false; end if;");
   });
 
   it("static-checks trusted server role requirements and provider-attempt IDs", () => {
