@@ -1,5 +1,20 @@
 import { createTrustedServerClient } from "@/lib/supabase/server";
 import { MASTERY_MINIMUM_ATTEMPTS, recommendDifficulty } from "@/lib/analytics/phase9";
+import { createPhase9SnapshotId } from "@/lib/analytics/snapshot-id";
+
+type MasterySnapshotRow = {
+  id: string;
+  owner_id: string;
+  subject_key: string;
+  subject_label: string;
+  blueprint_subject_id?: string | null;
+  status: "insufficient" | "low" | "developing" | "proficient";
+  score: number | null;
+  attempted_count: number;
+  correct_count: number;
+  repeated_mistake_count: number;
+  explanation: string;
+};
 
 export async function materializePhase9Attempt(ownerId: string, attemptId: string) {
   const trusted = createTrustedServerClient();
@@ -85,7 +100,8 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
     overallStatus = overallScore < 50 ? "low" : overallScore < 75 ? "developing" : "proficient";
   }
 
-  const { error: overallSnapshotError } = await trusted.from("mastery_snapshots").insert({
+  const masterySnapshots: MasterySnapshotRow[] = [{
+    id: createPhase9SnapshotId(ownerId, attemptId, "overall"),
     owner_id: ownerId,
     subject_key: "overall",
     subject_label: "Overall objective practice",
@@ -95,13 +111,13 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
     correct_count: correct,
     repeated_mistake_count: repeatedMistakes,
     explanation: "Computed from finalized objective learning events only; essay evaluations are excluded.",
-  });
-  if (overallSnapshotError) return { ok: false, error: `overall_snapshot_insert_failed:${overallSnapshotError.message}` };
+  }];
 
   for (const summary of summaries ?? []) {
     const subjectAttempted = summary.objective_correct_count + summary.objective_incorrect_count;
     if (subjectAttempted < MASTERY_MINIMUM_ATTEMPTS) {
-      const { error } = await trusted.from("mastery_snapshots").insert({
+      masterySnapshots.push({
+        id: createPhase9SnapshotId(ownerId, attemptId, `subject:${summary.subject_key}`),
         owner_id: ownerId,
         subject_key: summary.subject_key,
         subject_label: summary.subject_label,
@@ -113,11 +129,11 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
         repeated_mistake_count: 0,
         explanation: "Insufficient finalized objective evidence.",
       });
-      if (error) return { ok: false, error: `subject_snapshot_insert_failed:${error.message}` };
       continue;
     }
     const subjectScore = Math.round(summary.objective_correct_count / subjectAttempted * 100);
-    const { error } = await trusted.from("mastery_snapshots").insert({
+    masterySnapshots.push({
+      id: createPhase9SnapshotId(ownerId, attemptId, `subject:${summary.subject_key}`),
       owner_id: ownerId,
       subject_key: summary.subject_key,
       subject_label: summary.subject_label,
@@ -129,8 +145,11 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
       repeated_mistake_count: 0,
       explanation: "Computed from finalized objective assessment evidence.",
     });
-    if (error) return { ok: false, error: `subject_snapshot_insert_failed:${error.message}` };
   }
+
+  const { error: snapshotError } = await trusted.from("mastery_snapshots")
+    .upsert(masterySnapshots, { onConflict: "id", ignoreDuplicates: true });
+  if (snapshotError) return { ok: false, error: `mastery_snapshot_save_failed:${snapshotError.message}` };
 
   const accuracy = attempted ? correct / attempted : null;
   const recommended = recommendDifficulty(accuracy, attempted,

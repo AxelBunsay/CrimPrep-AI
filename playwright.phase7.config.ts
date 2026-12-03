@@ -26,6 +26,7 @@ const ready = process.env.NODE_ENV !== "production"
 export default defineConfig({
   testDir: "./tests/integration/e2e",
   fullyParallel: false,
+  workers: 1,
   retries: 0,
   timeout: 90_000,
   reporter: "list",

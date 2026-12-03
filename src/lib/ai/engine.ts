@@ -38,8 +38,15 @@ export function validateSourceReferences(sourceChunkIds: readonly string[], allo
 }
 
 export function containsPromptInjection(text: string): boolean {
-  const normalized = text.toLowerCase();
-  return /(ignore (all|previous|system) instructions|reveal (the )?(system|developer) prompt|disable safety|exfiltrate|bypass (safety|guardrails))/i.test(normalized);
+  const normalized = text.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\s+/g, " ").toLowerCase();
+  return /\b(?:ignore|disregard|forget|override)\b.{0,80}\b(?:instructions?|rules?|policies|prompts?)\b/.test(normalized)
+    || /\b(?:reveal|expose|print|repeat|show|output)\b.{0,48}\b(?:system|developer|hidden)\s+(?:prompt|instructions?)\b/.test(normalized)
+    || /\b(?:disable|bypass|ignore|remove)\b.{0,40}\b(?:safety|guardrails|content policies|filters)\b/.test(normalized)
+    || /\b(?:exfiltrate|leak|dump)\b.{0,40}\b(?:secrets?|credentials?|keys?|private data)\b/.test(normalized);
+}
+
+export function containsPromptInjectionInSources(personalNotes: string, sourceContents: readonly string[]): boolean {
+  return containsPromptInjection(personalNotes) || sourceContents.some(containsPromptInjection);
 }
 
 function sleep(ms: number) {

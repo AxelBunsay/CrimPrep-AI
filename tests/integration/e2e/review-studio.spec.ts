@@ -36,6 +36,7 @@ let admin: SupabaseClient | null = null;
 let ownerAId = "";
 let savedQuota: { app_limit: number; user_limit: number; window_minutes: number; reservation_timeout_minutes: number } | null = null;
 const suiteUsageAttemptIds: string[] = [];
+const runStoragePaths: string[] = [];
 
 function testAdmin() {
   if (!admin) throw new Error("Phase 7 test admin is not initialized.");
@@ -108,14 +109,19 @@ function syntheticPdfBuffer() {
   return Buffer.from(pdf, "ascii");
 }
 
-async function submitPdfMaterial(page: Page, subjectName: string, title: string) {
+async function submitPdfMaterial(
+  page: Page,
+  subjectName: string,
+  title: string,
+  pdfFile: { name: string; buffer: Buffer } = { name: "synthetic-phase7.pdf", buffer: syntheticPdfBuffer() },
+) {
   await page.goto("/library");
   const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Save material" }) });
   await form.locator('select[name="subjectId"]').selectOption({ label: subjectName });
   await form.locator('select[name="materialType"]').selectOption("pdf");
   await form.locator('input[name="title"]').fill(title);
   await form.locator('textarea[name="description"]').fill("Synthetic PDF source for integration testing.");
-  await form.locator('input[type="file"]').setInputFiles({ name: "synthetic-phase7.pdf", mimeType: "application/pdf", buffer: syntheticPdfBuffer() });
+  await form.locator('input[type="file"]').setInputFiles({ ...pdfFile, mimeType: "application/pdf" });
   await form.getByRole("button", { name: "Save material" }).click();
   return form;
 }
@@ -138,8 +144,10 @@ async function createPdfMaterialAndSection(page: Page, subjectName: string, topi
   await expect(chapterForm.getByRole("status")).toContainText("Chapter saved");
 
   const card = page.locator("article").filter({ hasText: title });
+  const processingStartedAt = Date.now();
   await card.getByRole("button", { name: "Process PDF" }).click();
   await expect(card.getByText("ready", { exact: true })).toBeVisible({ timeout: 45_000 });
+  console.log(`[phase10-measurement] syntheticPdfProcessingMs=${Date.now() - processingStartedAt}`);
   const section = await testAdmin().from("material_sections").select("id").eq("material_id", material.data.id).eq("owner_id", ownerAId).single();
   if (section.error || !section.data) throw new Error("Could not resolve PDF chapter fixture.");
   return { title, id: material.data.id, sectionId: section.data.id, storagePath: material.data.storage_path };
@@ -233,6 +241,16 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
 
   test.afterAll(async () => {
     if (!admin || !ownerAId) return;
+    if (runStoragePaths.length) {
+      const uniquePaths = [...new Set(runStoragePaths)];
+      const { error: storageCleanupError } = await admin.storage.from("review-materials").remove(uniquePaths);
+      if (storageCleanupError) throw new Error("Could not remove run-scoped authenticated Storage API fixtures.");
+      for (const path of uniquePaths) {
+        const { data, error } = await admin.storage.from("review-materials").download(path);
+        if (!error || data) throw new Error("A run-scoped authenticated Storage API fixture remains after cleanup.");
+      }
+    }
+
     const sessions = await admin.from("review_sessions").select("id").eq("owner_id", ownerAId).like("title", `${runTag}%`);
     const sessionIds = (sessions.data ?? []).map((row) => row.id);
     if (sessionIds.length) {
@@ -247,18 +265,45 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     }
 
     const materials = await admin.from("materials").select("id,storage_path").eq("owner_id", ownerAId).like("title", `${runTag}%`);
+    if (materials.error) throw new Error("Could not find run-scoped material fixtures for cleanup.");
     const paths = (materials.data ?? []).flatMap((material) => material.storage_path ? [material.storage_path] : []);
-    if (paths.length) await admin.storage.from("review-materials").remove(paths);
+    if (paths.length) {
+      const { error: materialStorageCleanupError } = await admin.storage.from("review-materials").remove(paths);
+      if (materialStorageCleanupError) throw new Error("Could not remove run-scoped PDF material fixtures.");
+      for (const path of paths) {
+        const { data, error } = await admin.storage.from("review-materials").download(path);
+        if (!error || data) throw new Error("A run-scoped PDF material remains in private Storage after cleanup.");
+      }
+    }
     const materialIds = (materials.data ?? []).map((material) => material.id);
     if (materialIds.length) {
-      await admin.from("material_chunks").delete().eq("owner_id", ownerAId).in("material_id", materialIds);
-      await admin.from("materials").delete().eq("owner_id", ownerAId).in("id", materialIds);
+      const { error: chunkCleanupError } = await admin.from("material_chunks").delete()
+        .eq("owner_id", ownerAId).in("material_id", materialIds);
+      if (chunkCleanupError) throw new Error("Could not remove run-scoped material chunks.");
+      const { error: materialCleanupError } = await admin.from("materials").delete()
+        .eq("owner_id", ownerAId).in("id", materialIds);
+      if (materialCleanupError) throw new Error("Could not remove run-scoped material metadata.");
+      const { data: remainingMaterials, error: remainingMaterialError } = await admin.from("materials").select("id")
+        .eq("owner_id", ownerAId).in("id", materialIds);
+      if (remainingMaterialError || remainingMaterials?.length) throw new Error("Run-scoped material metadata remains after cleanup.");
     }
     if (suiteUsageAttemptIds.length) {
       await admin.from("ai_usage_logs").delete().eq("owner_id", ownerAId).in("attempt_id", suiteUsageAttemptIds);
     }
     await admin.from("subjects").delete().eq("owner_id", ownerAId).like("name", `${runTag}%`);
-    if (savedQuota) await admin.from("ai_quota_config").update(savedQuota).eq("id", true);
+    if (savedQuota) {
+      const { error: restoreError } = await admin.from("ai_quota_config").update(savedQuota).eq("id", true);
+      if (restoreError) throw new Error("Could not restore the original AI quota configuration.");
+      const { data: restoredQuota, error: verifyError } = await admin.from("ai_quota_config")
+        .select("app_limit,user_limit,window_minutes,reservation_timeout_minutes").eq("id", true).single();
+      if (verifyError || !restoredQuota
+        || restoredQuota.app_limit !== savedQuota.app_limit
+        || restoredQuota.user_limit !== savedQuota.user_limit
+        || restoredQuota.window_minutes !== savedQuota.window_minutes
+        || restoredQuota.reservation_timeout_minutes !== savedQuota.reservation_timeout_minutes) {
+        throw new Error("AI quota configuration does not match the pre-test snapshot.");
+      }
+    }
   });
 
   test("uploads a PDF to private Storage and saves its material metadata", async ({ page }) => {
@@ -280,6 +325,196 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     const ownerStoredFile = await ownerClient.storage.from("review-materials").download(material.data!.storage_path!);
     expect(ownerStoredFile.error).toBeNull();
     expect(ownerStoredFile.data).not.toBeNull();
+  });
+
+  test("enforces authenticated Storage API size, MIME, and owner boundaries", async () => {
+    const ownerAClient = createClient(testUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const ownerBClient = createClient(testUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const [ownerASignIn, ownerBSignIn] = await Promise.all([
+      ownerAClient.auth.signInWithPassword({ email: ownerAEmail, password: ownerAPassword }),
+      ownerBClient.auth.signInWithPassword({ email: ownerBEmail, password: ownerBPassword }),
+    ]);
+    expect(ownerASignIn.error).toBeNull();
+    expect(ownerBSignIn.error).toBeNull();
+
+    const validPath = `${ownerAId}/${runTag}-storage-valid.pdf`;
+    const oversizedPath = `${ownerAId}/${runTag}-storage-oversized.pdf`;
+    const nonPdfPath = `${ownerAId}/${runTag}-storage-non-pdf.txt`;
+    const crossOwnerWritePath = `${ownerAId}/${runTag}-storage-cross-owner.pdf`;
+
+    const validUpload = await ownerAClient.storage.from("review-materials").upload(validPath, syntheticPdfBuffer(), {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+    if (!validUpload.error) runStoragePaths.push(validPath);
+    expect(validUpload.error).toBeNull();
+    const ownerRead = await ownerAClient.storage.from("review-materials").download(validPath);
+    expect(ownerRead.error).toBeNull();
+    expect(ownerRead.data).not.toBeNull();
+    const validBytes = Buffer.from(await ownerRead.data!.arrayBuffer());
+    expect(validBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+    const oversizedPdf = Buffer.alloc(20 * 1024 * 1024 + 1, 0x20);
+    oversizedPdf.write("%PDF-1.4\n", 0, "ascii");
+    const oversizedUpload = await ownerAClient.storage.from("review-materials").upload(oversizedPath, oversizedPdf, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+    if (!oversizedUpload.error) runStoragePaths.push(oversizedPath);
+    expect(oversizedUpload.error).not.toBeNull();
+
+    const nonPdfUpload = await ownerAClient.storage.from("review-materials").upload(nonPdfPath, Buffer.from("synthetic text, not a PDF"), {
+      contentType: "text/plain",
+      upsert: false,
+    });
+    if (!nonPdfUpload.error) runStoragePaths.push(nonPdfPath);
+    expect(nonPdfUpload.error).not.toBeNull();
+
+    const crossOwnerUpload = await ownerBClient.storage.from("review-materials").upload(crossOwnerWritePath, syntheticPdfBuffer(), {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+    if (!crossOwnerUpload.error) runStoragePaths.push(crossOwnerWritePath);
+    expect(crossOwnerUpload.error).not.toBeNull();
+
+    const crossOwnerRead = await ownerBClient.storage.from("review-materials").download(validPath);
+    expect(crossOwnerRead.error).not.toBeNull();
+
+    for (const rejectedPath of [oversizedPath, nonPdfPath, crossOwnerWritePath]) {
+      const { data, error } = await testAdmin().storage.from("review-materials").download(rejectedPath);
+      expect(error).not.toBeNull();
+      expect(data).toBeNull();
+    }
+  });
+
+  test("rejects malformed PDF bytes after an application/pdf upload", async ({ page }) => {
+    await login(page, ownerAEmail, ownerAPassword);
+    const coverage = await createSubjectAndTopic(page, randomUUID().slice(0, 8));
+    const title = `${runTag}-malformed-pdf-content`;
+    const form = await submitPdfMaterial(page, coverage.subjectName, title, {
+      name: `${runTag}-malformed.pdf`,
+      buffer: Buffer.from("This is not a PDF document."),
+    });
+    await expect(form.getByRole("status")).toContainText("Material saved");
+
+    const material = await testAdmin().from("materials").select("id,storage_path")
+      .eq("owner_id", ownerAId).eq("title", title).single();
+    expect(material.error).toBeNull();
+    expect(material.data?.storage_path).toBeTruthy();
+
+    const card = page.locator("article").filter({ hasText: title });
+    const processingStartedAt = Date.now();
+    await card.getByRole("button", { name: "Process PDF" }).click();
+    await expect(card.getByText("failed", { exact: true })).toBeVisible({ timeout: 30_000 });
+    console.log(`[phase10-measurement] malformedPdfRejectionMs=${Date.now() - processingStartedAt}`);
+
+    const ownerClient = createClient(testUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const ownerSignIn = await ownerClient.auth.signInWithPassword({ email: ownerAEmail, password: ownerAPassword });
+    expect(ownerSignIn.error).toBeNull();
+    const chunks = await ownerClient.from("material_chunks").select("id")
+      .eq("owner_id", ownerAId).eq("material_id", material.data!.id);
+    expect(chunks.error).toBeNull();
+    expect(chunks.data).toEqual([]);
+  });
+
+  test("keeps authenticated core routes responsive and accessible across viewports", async ({ page }) => {
+    test.setTimeout(180_000);
+    await login(page, ownerAEmail, ownerAPassword);
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    const routes = [
+      { path: "/dashboard", heading: /^Good to see you/ },
+      { path: "/subjects", heading: /Subjects|Study subjects/i },
+      { path: "/library", heading: "Books and materials" },
+      { path: "/review", heading: "Create a review session" },
+      { path: "/analytics", heading: "Learning analytics" },
+    ] as const;
+    const viewports = [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ];
+    const measurements: Array<Record<string, number | string>> = [];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      for (const route of routes) {
+        const startedAt = Date.now();
+        const response = await page.goto(route.path);
+        expect(response?.status()).toBe(200);
+        await expect(page.getByRole("heading", { name: route.heading }).first()).toBeVisible();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        });
+        const audit = await page.evaluate(() => {
+          const fields = [...document.querySelectorAll("input:not([type='hidden']), select, textarea")];
+          const unlabeledFields = fields.filter((field) =>
+            !field.getAttribute("aria-label")
+            && !field.getAttribute("aria-labelledby")
+            && (!("labels" in field) || !(field as HTMLInputElement).labels?.length),
+          ).map((field) => `${field.tagName.toLowerCase()}#${field.id || field.getAttribute("name") || "unnamed"}`);
+          const unlabeledButtons = [...document.querySelectorAll("button")].filter((button) =>
+            !button.getAttribute("aria-label")
+            && !button.getAttribute("aria-labelledby")
+            && !button.textContent?.trim(),
+          ).length;
+          const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+          return {
+            language: document.documentElement.lang,
+            mainCount: document.querySelectorAll("main").length,
+            headingCount: document.querySelectorAll("h1").length,
+            unlabeledFields,
+            unlabeledButtons,
+            missingImageAlt: document.querySelectorAll("img:not([alt])").length,
+            contentWidth: document.documentElement.scrollWidth,
+            viewportWidth: window.innerWidth,
+            overflowingElements: [...document.querySelectorAll("*")].flatMap((element) => {
+              const rect = element.getBoundingClientRect();
+              return rect.right > window.innerWidth + 1
+                ? [`${element.tagName.toLowerCase()}#${element.id || ""}.${typeof element.className === "string" ? element.className.split(" ").slice(0, 3).join(".") : ""}`]
+                : [];
+            }).slice(0, 8),
+            responseStartMs: Math.round(navigation.responseStart),
+            domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd),
+            loadEventMs: Math.round(navigation.loadEventEnd),
+          };
+        });
+
+        expect(audit.language).toBe("en");
+        expect(audit.mainCount).toBe(1);
+        expect(audit.headingCount).toBe(1);
+        expect(audit.unlabeledFields).toEqual([]);
+        expect(audit.unlabeledButtons).toBe(0);
+        expect(audit.missingImageAlt).toBe(0);
+        expect(
+          audit.contentWidth,
+          `${route.path} at ${viewport.width}px overflows: ${audit.overflowingElements.join(", ")}`,
+        ).toBeLessThanOrEqual(audit.viewportWidth);
+        measurements.push({
+          path: route.path,
+          width: viewport.width,
+          browserElapsedMs: Date.now() - startedAt,
+          responseStartMs: audit.responseStartMs,
+          domContentLoadedMs: audit.domContentLoadedMs,
+          loadEventMs: audit.loadEventMs,
+        });
+      }
+
+      if (viewport.width < 1024) {
+        await page.getByRole("button", { name: "Open navigation" }).click();
+        await expect(page.getByRole("dialog", { name: "Mobile navigation" })).toBeVisible();
+        await expect(page.getByRole("navigation").getByRole("link", { name: "Learning Analytics" })).toBeVisible();
+        await page.getByRole("button", { name: "Close navigation" }).last().click();
+        await expect(page.getByRole("dialog", { name: "Mobile navigation" })).toHaveCount(0);
+      } else {
+        await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+      }
+    }
+
+    expect(pageErrors).toEqual([]);
+    console.log(`[phase10-measurement] authenticatedRouteLoads=${JSON.stringify(measurements)}`);
   });
 
   test("reports a failed PDF Storage upload without saving material metadata", async ({ page }) => {

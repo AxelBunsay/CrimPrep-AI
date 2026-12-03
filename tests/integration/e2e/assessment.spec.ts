@@ -242,13 +242,22 @@ async function loadAttemptQuestions(attemptId: string): Promise<AttemptQuestionR
 }
 
 async function answerQuestion(page: Page, question: AttemptQuestionRow, response: string | string[]) {
-  if (question.question_order > 1) {
-    await page.getByRole("button", { name: new RegExp(`^Question ${question.question_order}\\b`) }).click();
+  const navigatorButton = page.getByRole("button", {
+    name: new RegExp(`^Question ${question.question_order}\\b`),
+  });
+  if (await navigatorButton.getAttribute("aria-current") !== "step") {
+    await navigatorButton.click();
+  }
+  const questionText = question.question_payload.question ?? question.question_payload.prompt;
+  if (typeof questionText === "string") {
+    await expect(page.getByRole("heading", { name: questionText, exact: true })).toBeVisible();
   }
   if (question.question_type === "multiple_response" && Array.isArray(response)) {
     for (const option of response) await page.getByRole("checkbox", { name: option, exact: true }).check();
   } else if (["multiple_choice", "true_false"].includes(question.question_type) && typeof response === "string") {
-    await page.getByRole("radio", { name: response, exact: true }).check();
+    const answerOption = page.getByRole("radio", { name: response, exact: true });
+    await expect(answerOption).toBeVisible();
+    await answerOption.check();
   } else if (question.question_type === "essay") {
     await page.getByLabel("Essay response").fill(String(response));
   } else {
@@ -496,7 +505,9 @@ test.describe("Phase 8 interactive assessment engine", () => {
     const objective = questions.find((question) => question.question_type === "identification");
     expect(objective).toBeDefined();
     const correctAnswer = "Documented authority";
+    const autosaveStartedAt = Date.now();
     await answerQuestion(page, objective!, "  DOCUMENTED   AUTHORITY  ");
+    console.log(`[phase10-measurement] learningAutosaveMs=${Date.now() - autosaveStartedAt}`);
     await expect(page.getByText("Correct", { exact: true })).toBeVisible();
 
     const answerInput = page.getByLabel("Answer", { exact: true });
