@@ -78,7 +78,9 @@ create table if not exists public.spaced_repetition_items (
   last_outcome text check (last_outcome in ('again','hard','good')),
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now()),
-  foreign key (source_attempt_question_id, owner_id) references public.assessment_attempt_questions(id, owner_id) on delete set null,
+  foreign key (source_attempt_question_id, owner_id)
+    references public.assessment_attempt_questions(id, owner_id)
+    on delete set null (source_attempt_question_id),
   unique (owner_id, source_attempt_question_id)
 );
 
@@ -97,13 +99,15 @@ create table if not exists public.smart_review_recommendations (
   recommended_at timestamptz not null default timezone('utc', now()),
   expires_at timestamptz,
   foreign key (review_session_id, owner_id) references public.review_sessions(id, owner_id) on delete cascade,
-  foreign key (generated_question_id, owner_id) references public.generated_questions(id, owner_id) on delete set null,
+  foreign key (generated_question_id, owner_id)
+    references public.generated_questions(id, owner_id)
+    on delete set null (generated_question_id),
   unique (owner_id, generated_question_id)
 );
 
 create table if not exists public.study_plans (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid unique references auth.users(id) on delete cascade,
+  owner_id uuid not null unique references auth.users(id) on delete cascade,
   target_exam_date date,
   daily_minutes integer not null default 30 check (daily_minutes between 10 and 240),
   preferred_weekdays smallint[] not null default array[1,2,3,4,5]::smallint[],
@@ -111,6 +115,12 @@ create table if not exists public.study_plans (
   review_length_minutes integer not null default 20 check (review_length_minutes between 5 and 240),
   timezone text not null default 'UTC',
   updated_at timestamptz not null default timezone('utc', now()),
+  constraint study_plan_timezone_check check (
+    timezone ~ '^[A-Za-z]+(?:[_-][A-Za-z]+)*(?:/[A-Za-z0-9_+-]+)*$'
+  ),
+  constraint study_plan_target_date_check check (
+    target_exam_date is null or target_exam_date >= current_date
+  ),
   constraint study_plan_weekdays_check check (
     cardinality(preferred_weekdays) between 1 and 7
     and preferred_weekdays <@ array[0,1,2,3,4,5,6]::smallint[]
@@ -140,6 +150,109 @@ create table if not exists public.study_plan_days (
   unique (owner_id, plan_date)
 );
 
+create or replace function public.validate_phase9_study_plan_day()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+begin
+  if new.owner_id is null or new.plan_id is null then
+    raise exception 'invalid_study_plan_day';
+  end if;
+  if new.planned_minutes not between 5 and 240 then
+    raise exception 'invalid_study_plan_day';
+  end if;
+  if btrim(coalesce(new.focus, '')) = '' or length(new.focus) > 200 then
+    raise exception 'invalid_study_plan_day';
+  end if;
+  if not exists (
+    select 1
+    from public.study_plans sp
+    where sp.id = new.plan_id
+      and sp.owner_id = new.owner_id
+  ) then
+    raise exception 'study_plan_not_owned';
+  end if;
+  if exists (
+    select 1
+    from unnest(coalesce(new.subject_ids, '{}'::uuid[])) subject_id
+    where not exists (
+      select 1
+      from public.subjects s
+      where s.id = subject_id
+        and s.owner_id = new.owner_id
+    )
+  ) then
+    raise exception 'subject_not_owned';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_phase9_study_plan_day_trigger on public.study_plan_days;
+create trigger validate_phase9_study_plan_day_trigger
+before insert or update on public.study_plan_days
+for each row execute function public.validate_phase9_study_plan_day();
+
+create or replace function public.validate_phase9_study_plan()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.role() not in ('authenticated', 'service_role') then
+    return new;
+  end if;
+  if new.owner_id is null
+    or new.daily_minutes not between 10 and 240
+    or new.review_length_minutes not between 5 and 240
+    or new.preferred_weekdays is null
+    or cardinality(new.preferred_weekdays) not between 1 and 7
+    or exists (
+      select 1
+      from unnest(new.preferred_weekdays) weekday
+      where weekday not between 0 and 6
+    )
+    or exists (
+      select 1
+      from unnest(new.preferred_weekdays) weekday
+      group by weekday
+      having count(*) > 1
+    )
+    or btrim(coalesce(new.timezone, '')) = ''
+    or length(new.timezone) > 100
+    or new.target_exam_date is not null and new.target_exam_date < current_date
+  then
+    raise exception 'invalid_study_plan';
+  end if;
+  if exists (
+    select 1
+    from unnest(coalesce(new.priority_subject_ids, '{}'::uuid[])) subject_id
+    where not exists (
+      select 1
+      from public.subjects s
+      where s.id = subject_id and s.owner_id = new.owner_id
+    )
+  ) then
+    raise exception 'subject_not_owned';
+  end if;
+  begin
+    perform timezone(new.timezone, now());
+  exception
+    when invalid_parameter_value then
+      raise exception 'invalid_timezone';
+  end;
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_phase9_study_plan_trigger on public.study_plans;
+create trigger validate_phase9_study_plan_trigger
+before insert or update on public.study_plans
+for each row execute function public.validate_phase9_study_plan();
+
 create index learning_events_owner_occurred_idx on public.learning_events(owner_id, occurred_at desc);
 create index learning_events_owner_subject_idx on public.learning_events(owner_id, subject_key, occurred_at desc);
 create index mastery_owner_subject_idx on public.mastery_snapshots(owner_id, subject_key, calculated_at desc);
@@ -162,8 +275,8 @@ revoke all on public.learning_events, public.mastery_snapshots, public.difficult
 grant select on public.learning_events, public.mastery_snapshots, public.difficulty_preferences,
   public.spaced_repetition_items, public.smart_review_recommendations, public.study_plans,
   public.study_plan_days to authenticated;
-grant insert, update, delete on public.difficulty_preferences, public.study_plans,
-  public.study_plan_days to authenticated;
+grant insert, update, delete on public.study_plans, public.study_plan_days to authenticated;
+grant update (override_difficulty) on public.difficulty_preferences to authenticated;
 
 grant select, insert, update, delete on public.learning_events, public.mastery_snapshots,
   public.difficulty_preferences, public.spaced_repetition_items, public.smart_review_recommendations,
@@ -173,8 +286,11 @@ create policy "owners read learning events" on public.learning_events for select
   using (owner_id = (select auth.uid()));
 create policy "owners read mastery" on public.mastery_snapshots for select
   using (owner_id = (select auth.uid()));
-create policy "owners read and update difficulty" on public.difficulty_preferences for all
-  using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
+create policy "owners read difficulty" on public.difficulty_preferences for select
+  using (owner_id = (select auth.uid()));
+create policy "owners manage difficulty override" on public.difficulty_preferences for update
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
 create policy "owners read repetition" on public.spaced_repetition_items for select
   using (owner_id = (select auth.uid()));
 create policy "owners read smart review" on public.smart_review_recommendations for select
@@ -196,6 +312,7 @@ as $$
 declare
   question public.assessment_attempt_questions%rowtype;
   score public.assessment_objective_scores%rowtype;
+  attempt public.assessment_attempts%rowtype;
   event_id uuid;
   question_difficulty text;
 begin
@@ -210,6 +327,14 @@ begin
   for update;
   if question.id is null then
     return jsonb_build_object('ok', false, 'error', 'question_not_owned');
+  end if;
+  select a.* into attempt
+  from public.assessment_attempts a
+  where a.id = p_attempt_id
+    and a.owner_id = p_owner_id
+  for update;
+  if attempt.id is null or attempt.status not in ('submitted', 'expired') then
+    return jsonb_build_object('ok', false, 'error', 'assessment_not_finalized');
   end if;
   select s.* into score
   from public.assessment_objective_scores s
@@ -229,7 +354,9 @@ begin
     generated_question_id, subject_key, subject_label, blueprint_subject_id,
     topic_key, topic_label, difficulty, correct
   ) values (
-    p_owner_id, 'objective:' || question.generated_question_id::text, 'objective_answer',
+    p_owner_id,
+    'objective:' || p_attempt_id::text || ':' || p_attempt_question_id::text,
+    'objective_answer',
     p_attempt_id, p_attempt_question_id, question.generated_question_id,
     coalesce(question.blueprint_subject_id::text, 'custom:' || question.subject_label),
     question.subject_label, question.blueprint_subject_id,
@@ -244,3 +371,75 @@ $$;
 
 revoke all on function public.record_phase9_objective_event(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.record_phase9_objective_event(uuid, uuid, uuid) to service_role;
+
+create or replace function public.save_phase9_study_plan(
+  p_owner_id uuid,
+  p_target_exam_date date,
+  p_daily_minutes integer,
+  p_preferred_weekdays smallint[],
+  p_priority_subject_ids uuid[],
+  p_review_length_minutes integer,
+  p_timezone text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.role() is distinct from 'service_role' or p_owner_id is null then
+    return jsonb_build_object('ok', false, 'error', 'trusted_server_required');
+  end if;
+  if p_daily_minutes not between 10 and 240
+    or p_review_length_minutes not between 5 and 240
+    or p_preferred_weekdays is null
+    or cardinality(p_preferred_weekdays) not between 1 and 7
+    or exists (
+      select 1
+      from unnest(p_preferred_weekdays) weekday
+      where weekday not between 0 and 6
+    )
+    or exists (
+      select 1
+      from unnest(p_preferred_weekdays) weekday
+      group by weekday
+      having count(*) > 1
+    )
+    or p_timezone is null
+    or btrim(p_timezone) = ''
+    or length(p_timezone) > 100
+    or p_target_exam_date is not null and p_target_exam_date < current_date
+  then
+    return jsonb_build_object('ok', false, 'error', 'invalid_study_plan');
+  end if;
+  if exists (
+    select 1
+    from unnest(coalesce(p_priority_subject_ids, '{}'::uuid[])) subject_id
+    where not exists (
+      select 1
+      from public.subjects s
+      where s.id = subject_id and s.owner_id = p_owner_id
+    )
+  ) then
+    return jsonb_build_object('ok', false, 'error', 'subject_not_owned');
+  end if;
+  insert into public.study_plans (
+    owner_id, target_exam_date, daily_minutes, preferred_weekdays,
+    priority_subject_ids, review_length_minutes, timezone
+  ) values (
+    p_owner_id, p_target_exam_date, p_daily_minutes, p_preferred_weekdays,
+    coalesce(p_priority_subject_ids, '{}'::uuid[]), p_review_length_minutes, btrim(p_timezone)
+  )
+  on conflict (owner_id) do update set
+    target_exam_date = excluded.target_exam_date,
+    daily_minutes = excluded.daily_minutes,
+    preferred_weekdays = excluded.preferred_weekdays,
+    priority_subject_ids = excluded.priority_subject_ids,
+    review_length_minutes = excluded.review_length_minutes,
+    timezone = excluded.timezone,
+    updated_at = timezone('utc', now());
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.save_phase9_study_plan(uuid, date, integer, smallint[], uuid[], integer, text) from public, anon, authenticated;
+grant execute on function public.save_phase9_study_plan(uuid, date, integer, smallint[], uuid[], integer, text) to service_role;

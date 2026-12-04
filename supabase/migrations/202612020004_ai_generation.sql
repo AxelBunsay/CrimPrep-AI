@@ -283,7 +283,7 @@ begin
   return job_id;
 exception when unique_violation then
   raise exception 'Duplicate generation job already exists';
-  end if;
+end;
 $$;
 revoke execute on function public.create_ai_generation_job(uuid,uuid,text,integer,integer,text,text,text,text,uuid[],text) from public, anon, authenticated;
 -- Mutations execute only through a server/service-role context, never from authenticated clients.
@@ -355,7 +355,7 @@ begin
   values (p_owner, p_job_id, 'pending', 'reserved', attempt, 1,
     timezone('utc', clock_timestamp()) + make_interval(mins => timeout_minutes));
   return query select attempt, true;
-  end if;
+end;
 $$;
 revoke execute on function public.reserve_ai_quota(uuid,uuid) from public, anon, authenticated;
 
@@ -412,7 +412,7 @@ begin
   -- Settlement changes only the generation-session reservation and must not create
   -- an additional provider usage row.
   return true;
-  end if;
+end;
 $$;
 revoke execute on function public.settle_ai_usage(uuid,uuid,uuid,text,text,text,integer,text) from public, anon, authenticated;
 
@@ -483,7 +483,7 @@ begin
   values (p_owner, p_job_id, p_attempt_id, p_provider, p_model, p_usage_units, p_usage_unit,
     p_status, timezone('utc', clock_timestamp()) - interval '1 hour', timezone('utc', clock_timestamp()));
   return true;
-  end if;
+end;
 $$;
 revoke execute on function public.record_ai_provider_attempt(uuid,uuid,uuid,uuid,text,text,text,integer,text) from public, anon, authenticated;
 

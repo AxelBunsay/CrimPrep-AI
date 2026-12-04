@@ -153,6 +153,13 @@ begin
 end;
 $$;
 
+alter table public.exam_blueprints enable row level security;
+alter table public.exam_blueprint_subjects enable row level security;
+alter table public.exam_source_references enable row level security;
+alter table public.exam_blueprint_source_references enable row level security;
+alter table public.exam_competencies enable row level security;
+alter table public.exam_competency_source_references enable row level security;
+
 create constraint trigger exam_blueprint_subjects_total_weight
 after insert or update or delete on public.exam_blueprint_subjects
 deferrable initially deferred
@@ -311,12 +318,6 @@ $$;
 create index if not exists generated_questions_blueprint_subject_idx
   on public.generated_questions(review_session_id, blueprint_subject_id);
 
-alter table public.exam_blueprints enable row level security;
-alter table public.exam_blueprint_subjects enable row level security;
-alter table public.exam_source_references enable row level security;
-alter table public.exam_blueprint_source_references enable row level security;
-alter table public.exam_competencies enable row level security;
-alter table public.exam_competency_source_references enable row level security;
 alter table public.user_material_tos_mappings enable row level security;
 alter table public.review_session_tos_subjects enable row level security;
 
@@ -346,7 +347,7 @@ create policy "published sources linked to a blueprint are readable"
   using (exists (
     select 1 from public.exam_blueprint_source_references link
     join public.exam_blueprints b on b.id = link.blueprint_id
-    where link.source_reference_id = id and b.status in ('active', 'retired')
+    where link.source_reference_id = exam_source_references.id and b.status in ('active', 'retired')
   ));
 drop policy if exists "verified competencies are readable" on public.exam_competencies;
 create policy "verified competencies are readable"
@@ -381,7 +382,9 @@ create policy "owners manage their material TOS mappings"
     and exists (select 1 from public.exam_blueprints b where b.id = blueprint_id and b.status = 'active')
     and (competency_id is null or exists (
       select 1 from public.exam_competencies c
-      where c.id = competency_id and c.blueprint_subject_id = blueprint_subject_id and c.verification_status = 'verified'
+      where c.id = competency_id
+        and c.blueprint_subject_id = user_material_tos_mappings.blueprint_subject_id
+        and c.verification_status = 'verified'
     ))
   );
 

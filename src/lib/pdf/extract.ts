@@ -13,7 +13,19 @@ export type ExtractedPdf = {
   outlines: Array<{ title: string; pageNumber: number | null }>;
 };
 
+export const MAX_PDF_SIZE_BYTES = 20 * 1024 * 1024;
+const PDF_HEADER_SEARCH_BYTES = 1024;
+
+export function isSupportedPdfSize(size: number): boolean {
+  return Number.isSafeInteger(size) && size > 0 && size <= MAX_PDF_SIZE_BYTES;
+}
+
 export async function extractPdfPages(bytes: Uint8Array): Promise<ExtractedPdf> {
+  const header = new TextDecoder().decode(bytes.subarray(0, PDF_HEADER_SEARCH_BYTES));
+  if (!/%PDF-\d\.\d/.test(header)) {
+    throw new Error("File content is not a PDF.");
+  }
+
   let document;
 
   try {

@@ -1,38 +1,90 @@
+-- Phase 9 rollback-only behavioral harness. Run only on CrimPrep-AI-Testing.
+-- Requires the Phase 9 migration and the two designated synthetic auth accounts.
+-- All fixtures and changes are rolled back. No external AI calls.
 begin;
-
+create temp table p9_checks(name text,passed boolean) on commit drop;
 do $$
+declare a uuid;b uuid;sa uuid;sb uuid;rs uuid;att uuid;q uuid;att2 uuid;q2 uuid;g uuid:=gen_random_uuid();r uuid;pa uuid;pb uuid;x jsonb;n integer;denied boolean;before_score numeric;
 begin
-  if to_regclass('public.learning_events') is null
-    or to_regclass('public.mastery_snapshots') is null
-    or to_regclass('public.spaced_repetition_items') is null
-    or to_regclass('public.study_plans') is null then
-    raise exception 'Phase 9 integration tables are missing';
-  end if;
-end;
-$$;
-
+select id into a from auth.users where email='owner-a@example.test';
+select id into b from auth.users where email='owner-b@example.test';
+if a is null or b is null then raise exception 'Missing synthetic owners';end if;
+insert into public.subjects(owner_id,name) values(a,'P9 rollback '||gen_random_uuid()) returning id into sa;
+insert into public.subjects(owner_id,name) values(b,'P9 rollback '||gen_random_uuid()) returning id into sb;
+insert into public.review_sessions(owner_id,title,format,objective_count,essay_count,difficulty,language,coverage_summary) values(a,'Phase9 rollback test','quiz',1,0,'easy','english','Synthetic') returning id into rs;
+insert into public.assessment_attempts(owner_id,review_session_id,mode_code) values(a,rs,'learning') returning id into att;
+insert into public.assessment_attempt_questions(attempt_id,owner_id,generated_question_id,question_order,question_type,question_payload,subject_label,possible_points) values(att,a,g,1,'multiple_choice','{"question":"What supports a conclusion?"}','Synthetic',1) returning id into q;
+insert into public.assessment_attempt_answer_keys(attempt_question_id,attempt_id,owner_id,generated_question_id,answer_payload) select id,attempt_id,owner_id,generated_question_id,'{"correctAnswer":"Evidence","explanation":"Use evidence."}' from public.assessment_attempt_questions where id=q;
+perform set_config('request.jwt.claim.role','service_role',true);
+perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+x:=public.save_assessment_response(a,att,q,'"Evidence"'::jsonb,false);
+x:=public.record_phase9_objective_event(a,att,q);
+insert into p9_checks values('incomplete attempt rejected',x->>'error'='assessment_not_finalized');
+x:=public.submit_assessment_attempt(a,att,false);
+select earned_points into before_score from public.assessment_objective_scores where attempt_question_id=q;
+x:=public.record_phase9_objective_event(a,att,q);
+insert into p9_checks values('finalized answer recorded',(x->>'ok')::boolean and x->>'eventId' is not null);
+x:=public.record_phase9_objective_event(a,att,q);
+insert into p9_checks values('duplicate prevented',(x->>'duplicatePrevented')::boolean);
+x:=public.record_phase9_objective_event(b,att,q);
+insert into p9_checks values('cross-owner event denied',x->>'error'='question_not_owned');
+insert into p9_checks values('historical score preserved',before_score=(select earned_points from public.assessment_objective_scores where attempt_question_id=q));
+insert into public.assessment_attempts(owner_id,review_session_id,mode_code) values(a,rs,'learning') returning id into att2;
+insert into public.assessment_attempt_questions(attempt_id,owner_id,generated_question_id,question_order,question_type,question_payload,subject_label,possible_points) values(att2,a,g,1,'multiple_choice','{"question":"What supports a conclusion?"}','Synthetic',1) returning id into q2;
+insert into public.assessment_attempt_answer_keys(attempt_question_id,attempt_id,owner_id,generated_question_id,answer_payload) select id,attempt_id,owner_id,generated_question_id,'{"correctAnswer":"Evidence","explanation":"Use evidence."}' from public.assessment_attempt_questions where id=q2;
+perform public.save_assessment_response(a,att2,q2,'"Other"'::jsonb,false);
+perform public.submit_assessment_attempt(a,att2,false);
+x:=public.record_phase9_objective_event(a,att2,q2);
+insert into p9_checks values('later practice recorded separately',(x->>'ok')::boolean and x->>'eventId' is not null and (select count(*)=2 from public.learning_events where owner_id=a and generated_question_id=g));
+denied:=false;
+begin insert into public.spaced_repetition_items(owner_id,source_attempt_question_id,subject_key,subject_label,due_at) values(b,q,'synthetic','Synthetic',now());exception when foreign_key_violation then denied:=true;end;
+insert into p9_checks values('cross-owner repetition rejected',denied);
+insert into public.spaced_repetition_items(owner_id,source_attempt_question_id,subject_key,subject_label,due_at) values(a,q2,'synthetic','Synthetic',now()) returning id into r;
+delete from public.assessment_attempt_questions where id=q2;
+insert into p9_checks values('repetition deletion preserves owner',exists(select 1 from public.spaced_repetition_items where id=r and owner_id=a and source_attempt_question_id is null));
+insert into p9_checks values('smart review composite FK present',exists(select 1 from pg_constraint where conrelid='public.smart_review_recommendations'::regclass and pg_get_constraintdef(oid) ilike '%FOREIGN KEY (generated_question_id, owner_id)%ON DELETE SET NULL (generated_question_id)%'));
+insert into public.difficulty_preferences(owner_id,explanation) values(a,'synthetic');
+x:=public.save_phase9_study_plan(a,null,30,array[1,3]::smallint[],array[sa],20,'Asia/Manila');
+insert into p9_checks values('valid plan saved',(x->>'ok')::boolean);
+select id into pa from public.study_plans where owner_id=a;
+x:=public.save_phase9_study_plan(b,null,30,array[1,3]::smallint[],array[sb],20,'Asia/Manila');
+select id into pb from public.study_plans where owner_id=b;
+x:=public.save_phase9_study_plan(a,null,30,array[1,1]::smallint[],array[sa],20,'Asia/Manila');
+insert into p9_checks values('duplicate weekday rejected',x->>'error'='invalid_study_plan');
+x:=public.save_phase9_study_plan(a,null,30,array[1,3]::smallint[],array[sb],20,'Asia/Manila');
+insert into p9_checks values('foreign priority subject rejected',x->>'error'='subject_not_owned');
+denied:=false;
+begin insert into public.study_plan_days(owner_id,plan_id,plan_date,planned_minutes,focus,subject_ids) values(a,pa,current_date+1,30,'Synthetic',array[sb]);exception when raise_exception then denied:=sqlerrm='subject_not_owned';end;
+insert into p9_checks values('foreign day subject rejected',denied);
+insert into public.study_plan_days(owner_id,plan_id,plan_date,planned_minutes,focus,subject_ids) values(a,pa,current_date+1,30,'Synthetic',array[sa]);
+insert into p9_checks values('valid day saved',exists(select 1 from public.study_plan_days where plan_id=pa));
+perform set_config('request.jwt.claim.role','authenticated',true);
+perform set_config('request.jwt.claim.sub',b::text,true);
+perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+set local role authenticated;
+select count(*) into n from public.study_plans where id=pa;
+reset role;
+insert into p9_checks values('other owner cannot read existing plan',n=0 and pb is not null);
+set local role authenticated;
+denied:=false;
+begin insert into public.learning_events(owner_id,event_key,event_type) values(b,'p9:unauthorized','assessment_completed');exception when insufficient_privilege then denied:=true;end;
+reset role;
+insert into p9_checks values('authenticated event insert denied',denied);
+set local role authenticated;
+update public.difficulty_preferences set override_difficulty='easy' where owner_id=a;
+get diagnostics n=row_count;
+reset role;
+insert into p9_checks values('cross-owner override denied',n=0);
+insert into p9_checks values('server recommendation protected',not has_column_privilege('authenticated','public.difficulty_preferences','recommended_difficulty','UPDATE'));
+insert into p9_checks values('protected answer keys remain denied',not has_table_privilege('authenticated','public.assessment_attempt_answer_keys','SELECT'));
+end $$;
+-- Fail closed if an assertion is false, null, or absent.
 do $$
-declare
-  owner_a constant uuid := '00000000-0000-4000-8000-000000000901';
-  owner_b constant uuid := '00000000-0000-4000-8000-000000000902';
+declare failures text;
 begin
-  perform set_config('request.jwt.claim.role', 'authenticated', true);
-  perform set_config('request.jwt.claim.sub', owner_a::text, true);
-  if exists (
-    select 1
-    from pg_policies
-    where schemaname = 'public'
-      and tablename in (
-        'learning_events','mastery_snapshots','difficulty_preferences',
-        'spaced_repetition_items','smart_review_recommendations','study_plans','study_plan_days'
-      )
-      and for_select
-  ) then
-    raise notice 'Phase 9 owner policies are present';
-  else
-    raise exception 'Phase 9 owner policies are missing';
-  end if;
-end;
-$$;
-
+  if (select count(*) from p9_checks) <> 19 then raise exception 'Expected exactly 19 checks'; end if;
+  select string_agg(name, ', ' order by name) into failures from p9_checks where passed is distinct from true;
+  if failures is not null then raise exception 'Phase 9 failed: %', failures; end if;
+end $$;
+select * from p9_checks order by name;
 rollback;

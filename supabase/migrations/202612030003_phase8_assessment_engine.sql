@@ -267,7 +267,7 @@ language sql
 immutable
 set search_path = public, pg_temp
 as $$
-  select lower(regexp_replace(normalize(btrim(coalesce(p_value, '')), NFKC), '\s+', ' ', 'g'));
+  select lower(btrim(regexp_replace(normalize(coalesce(p_value, ''), NFKC), '\s+', ' ', 'g')));
 $$;
 revoke all on function public.normalize_assessment_text(text) from public, anon, authenticated;
 
@@ -656,9 +656,17 @@ begin
       select 1 from jsonb_array_elements(normalized_response) item
       where jsonb_typeof(item.value) <> 'string'
         or length(btrim(item.value #>> '{}')) not between 1 and 500
+        or public.normalize_assessment_text(item.value #>> '{}') = ''
     )
   ) then
     return jsonb_build_object('ok', false, 'error', 'invalid_multiple_response_items');
+  end if;
+
+  if target.mode_code = 'learning' and target_question.question_type <> 'essay' then
+    select key.answer_payload into answer_payload from public.assessment_attempt_answer_keys key
+    where key.attempt_question_id = target_question.id and key.owner_id = p_owner_id;
+    if answer_payload is null then return jsonb_build_object('ok', false, 'error', 'answer_key_missing'); end if;
+    score_result := public.score_assessment_objective(target_question.question_type, normalized_response, answer_payload);
   end if;
 
   insert into public.assessment_responses(attempt_question_id, attempt_id, owner_id, response_payload, is_flagged, saved_at)
@@ -668,10 +676,11 @@ begin
     saved_at = clock_timestamp();
 
   if target.mode_code = 'learning' and target_question.question_type <> 'essay' then
-    select key.answer_payload into answer_payload from public.assessment_attempt_answer_keys key
-    where key.attempt_question_id = target_question.id and key.owner_id = p_owner_id;
-    if answer_payload is null then return jsonb_build_object('ok', false, 'error', 'answer_key_missing'); end if;
-    score_result := public.score_assessment_objective(target_question.question_type, normalized_response, answer_payload);
+    if not coalesce((score_result->>'answered')::boolean, false) then
+      delete from public.assessment_objective_scores
+      where attempt_question_id = target_question.id and owner_id = p_owner_id;
+      return jsonb_build_object('ok', true, 'mode', 'learning', 'saved', true);
+    end if;
     insert into public.assessment_objective_scores (
       attempt_question_id, attempt_id, owner_id, answered, is_correct, earned_points, possible_points,
       revealed_correct_answer, explanation, accepted_alternatives
@@ -687,12 +696,7 @@ begin
       possible_points = excluded.possible_points, revealed_correct_answer = excluded.revealed_correct_answer,
       explanation = excluded.explanation, accepted_alternatives = excluded.accepted_alternatives,
       scored_at = clock_timestamp();
-    return jsonb_build_object(
-      'ok', true,
-      'mode', 'learning',
-      'feedback', case when (score_result->>'answered')::boolean then score_result
-        else score_result - array['correctAnswer', 'correctAnswers', 'acceptedAlternatives', 'explanation'] end
-    );
+    return jsonb_build_object('ok', true, 'mode', 'learning', 'feedback', score_result);
   end if;
   return jsonb_build_object('ok', true, 'mode', target.mode_code, 'saved', true);
 end;
@@ -744,16 +748,17 @@ begin
     return jsonb_build_object('ok', false, 'error', 'trusted_server_required');
   end if;
   if p_score is null or p_score < 0 or p_score > 100 or length(btrim(coalesce(p_feedback, ''))) < 1
+    or p_rubric_results is null
     or jsonb_typeof(p_rubric_results) <> 'object'
+    or p_evaluator_kind is null
     or p_evaluator_kind not in ('deterministic_mock', 'provider', 'instructor') then
     return jsonb_build_object('ok', false, 'error', 'invalid_evaluation');
   end if;
+  -- Serialize essay evaluation and summary refresh for the same attempt.
   perform 1 from public.assessment_attempts a
-  join public.assessment_attempt_questions q on q.attempt_id = a.id and q.owner_id = a.owner_id
-  where q.id = p_attempt_question_id and a.owner_id = p_owner_id
-    and q.question_type = 'essay' and a.status in ('submitted', 'expired')
+  join public.assessment_essay_evaluations e on e.attempt_id = a.id and e.owner_id = a.owner_id
+  where e.attempt_question_id = p_attempt_question_id and a.owner_id = p_owner_id
   for update of a;
-  if not found then return jsonb_build_object('ok', false, 'error', 'evaluation_unavailable'); end if;
   select e.* into evaluation
   from public.assessment_essay_evaluations e
   join public.assessment_attempts a on a.id = e.attempt_id and a.owner_id = e.owner_id

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractPdfPages } from "../../src/lib/pdf/extract";
+import { extractPdfPages, isSupportedPdfSize, MAX_PDF_SIZE_BYTES } from "../../src/lib/pdf/extract";
 
 function syntheticPdfBuffer() {
   const stream = "BT /F1 14 Tf 50 740 Td (Synthetic educational source supports documented authority and narrow scope with review.) Tj ET";
@@ -24,12 +24,28 @@ function syntheticPdfBuffer() {
 }
 
 describe("PDF extraction", () => {
+  it("enforces the supported PDF size range", () => {
+    expect(isSupportedPdfSize(1)).toBe(true);
+    expect(isSupportedPdfSize(MAX_PDF_SIZE_BYTES)).toBe(true);
+    expect(isSupportedPdfSize(0)).toBe(false);
+    expect(isSupportedPdfSize(MAX_PDF_SIZE_BYTES + 1)).toBe(false);
+    expect(isSupportedPdfSize(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+
   it("rejects invalid or corrupted PDF bytes", async () => {
-    await expect(extractPdfPages(new TextEncoder().encode("not a pdf"))).rejects.toThrow(/invalid|corrupted|encrypted|unsupported/i);
+    await expect(extractPdfPages(new TextEncoder().encode("not a pdf"))).rejects.toThrow(/not a PDF|invalid|corrupted|encrypted|unsupported/i);
+  });
+
+  it("rejects non-PDF file content independently of upload MIME metadata", async () => {
+    await expect(extractPdfPages(new TextEncoder().encode("<html>not a PDF</html>"))).rejects.toThrow("File content is not a PDF.");
+  });
+
+  it("still parses the document after a PDF header is present", async () => {
+    await expect(extractPdfPages(new TextEncoder().encode("%PDF-1.7\ntruncated document"))).rejects.toThrow(/invalid|corrupted|encrypted|unsupported/i);
   });
 
   it("does not expose an extraction success for empty bytes", async () => {
-    await expect(extractPdfPages(new Uint8Array())).rejects.toThrow(/invalid|corrupted|encrypted|unsupported/i);
+    await expect(extractPdfPages(new Uint8Array())).rejects.toThrow(/not a PDF|invalid|corrupted|encrypted|unsupported/i);
   });
 
   it("extracts usable text from the Phase 7 uploaded PDF fixture", async () => {

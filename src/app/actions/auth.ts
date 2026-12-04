@@ -30,7 +30,7 @@ export async function register(_state: AuthActionState, formData: FormData): Pro
       emailRedirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
     },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: "Could not create an account. Check the information and try again." };
   if (!data.session) redirect("/login?registered=verify-email");
   redirect("/dashboard");
 }
@@ -72,7 +72,7 @@ export async function updatePassword(_state: AuthActionState, formData: FormData
   const supabase = await createClient();
   if (!supabase) return { error: CONFIGURATION_ERROR };
   const { error } = await supabase.auth.updateUser({ password: password.data });
-  if (error) return { error: error.message };
+  if (error) return { error: "Could not update your password. Check the requirements and try again." };
   redirect("/dashboard");
 }
 
