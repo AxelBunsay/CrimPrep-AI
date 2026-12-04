@@ -1,27 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
+import { createE2ETestAdmin } from "./phase11-local-admin";
+import { e2eTestEnvironment } from "./test-environment";
 
-const expectedProjectRef = "wuotozejmcgnqclsdufx";
-const testUrl = process.env.PHASE7_TEST_SUPABASE_URL ?? "";
-const publishableKey = process.env.PHASE7_TEST_PUBLISHABLE_KEY ?? "";
-const serviceRoleKey = process.env.PHASE7_TEST_SERVICE_ROLE_KEY ?? "";
-const ownerEmail = process.env.PHASE7_OWNER_B_EMAIL ?? "";
-const ownerPassword = process.env.PHASE7_OWNER_B_PASSWORD ?? "";
+const { testUrl, publishableKey, serviceRoleKey, ownerBEmail, ownerBPassword } = e2eTestEnvironment;
+const ownerEmail = ownerBEmail;
+const ownerPassword = ownerBPassword;
 const runTag = `phase9-e2e-${Date.now()}-${randomUUID().slice(0, 8)}`;
 
-const enabled = process.env.NODE_ENV !== "production"
-  && process.env.AI_ENABLED === "false"
-  && process.env.PHASE7_E2E_ENABLED === "true"
-  && Boolean(publishableKey && serviceRoleKey && ownerEmail && ownerPassword)
-  && (() => {
-    try {
-      const url = new URL(testUrl);
-      return url.protocol === "https:" && url.hostname === `${expectedProjectRef}.supabase.co`;
-    } catch {
-      return false;
-    }
-  })();
+const enabled = e2eTestEnvironment.enabled;
 
 type AttemptQuestion = {
   id: string;
@@ -59,9 +47,7 @@ function testAdmin() {
 }
 
 function independentAdminClient() {
-  return createClient(testUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  return createE2ETestAdmin(testUrl, publishableKey, serviceRoleKey);
 }
 
 function failOnError(error: { message: string } | null, operation: string) {
@@ -411,14 +397,12 @@ async function cleanupRunFixtures() {
 }
 
 test.describe("Phase 9 adaptive learning integration", () => {
-  test.skip(!enabled, "Requires the isolated Testing project, designated owner B, and AI disabled.");
+  test.skip(!enabled, "Requires the explicit Testing or disposable Phase 11 local gate, owner B, and AI disabled.");
   test.describe.configure({ mode: "serial" });
 
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(240_000);
-    admin = createClient(testUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
+    admin = createE2ETestAdmin(testUrl, publishableKey, serviceRoleKey);
     const { data: users, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     failOnError(error, "Resolve the designated synthetic test owner");
     ownerId = users?.users.find((user) => user.email?.toLowerCase() === ownerEmail.toLowerCase())?.id ?? "";

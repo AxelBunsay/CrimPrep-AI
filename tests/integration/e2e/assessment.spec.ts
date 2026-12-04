@@ -2,29 +2,22 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { DeterministicMockEssayEvaluator } from "../../../src/lib/assessments/essay-evaluation";
+import { createE2ETestAdmin } from "./phase11-local-admin";
+import { e2eTestEnvironment } from "./test-environment";
 
-const expectedProjectRef = "wuotozejmcgnqclsdufx";
-const testUrl = process.env.PHASE7_TEST_SUPABASE_URL ?? "";
-const publishableKey = process.env.PHASE7_TEST_PUBLISHABLE_KEY ?? "";
-const serviceRoleKey = process.env.PHASE7_TEST_SERVICE_ROLE_KEY ?? "";
-const ownerAEmail = process.env.PHASE7_OWNER_A_EMAIL ?? "";
-const ownerAPassword = process.env.PHASE7_OWNER_A_PASSWORD ?? "";
-const ownerBEmail = process.env.PHASE7_OWNER_B_EMAIL ?? "";
-const ownerBPassword = process.env.PHASE7_OWNER_B_PASSWORD ?? "";
+const {
+  testUrl,
+  publishableKey,
+  serviceRoleKey,
+  ownerAEmail,
+  ownerAPassword,
+  ownerBEmail,
+  ownerBPassword,
+} = e2eTestEnvironment;
 const runTag = `phase8-e2e-${Date.now()}-${randomUUID().slice(0, 8)}`;
 let reviewSessionId = process.env.PHASE8_TEST_REVIEW_SESSION_ID ?? "";
 let tosReviewSessionId = process.env.PHASE8_TEST_TOS_REVIEW_SESSION_ID ?? "";
-const enabled = process.env.NODE_ENV !== "production"
-  && process.env.AI_ENABLED === "false"
-  && process.env.PHASE7_E2E_ENABLED === "true"
-  && process.env.PHASE8_E2E_ENABLED === "true"
-  && Boolean(publishableKey && serviceRoleKey && ownerAEmail && ownerAPassword && ownerBEmail && ownerBPassword)
-  && (() => {
-    try {
-      const url = new URL(testUrl);
-      return url.protocol === "https:" && url.hostname === `${expectedProjectRef}.supabase.co`;
-    } catch { return false; }
-  })();
+const enabled = e2eTestEnvironment.enabled && process.env.PHASE8_E2E_ENABLED === "true";
 
 type AttemptQuestionRow = {
   id: string;
@@ -55,6 +48,10 @@ function testAdmin() {
 function testOwnerA() {
   if (!ownerAClient) throw new Error("Phase 8 authenticated fixture owner is unavailable.");
   return ownerAClient;
+}
+
+function independentTestAdmin() {
+  return createE2ETestAdmin(testUrl, publishableKey, serviceRoleKey);
 }
 
 function failOnError(error: { message: string } | null, operation: string) {
@@ -296,12 +293,12 @@ async function submitThroughUi(page: Page, totalQuestions: number) {
 }
 
 test.describe("Phase 8 interactive assessment engine", () => {
-  test.skip(!enabled, "Requires explicit Phase 8 enablement, Phase 7 test accounts, and the exact Testing project.");
+  test.skip(!enabled, "Requires Phase 8 enablement, synthetic test accounts, and the explicit Testing or disposable Phase 11 local gate.");
   test.describe.configure({ mode: "serial" });
 
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(240_000);
-    admin = createClient(testUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    admin = createE2ETestAdmin(testUrl, publishableKey, serviceRoleKey);
     const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     failOnError(usersError, "Verify Phase 8 test accounts");
     if (!users) throw new Error("Could not verify Phase 8 test accounts.");
@@ -525,10 +522,7 @@ test.describe("Phase 8 interactive assessment engine", () => {
     const clearedScore = await testOwnerA().from("assessment_objective_scores")
       .select("answered,is_correct,earned_points").eq("attempt_question_id", objective!.id).maybeSingle();
     failOnError(clearedScore.error, "Verify cleared response score");
-    if (clearedScore.data) {
-      expect(clearedScore.data).toMatchObject({ answered: false, is_correct: null });
-      expect(Number(clearedScore.data.earned_points)).toBe(0);
-    }
+    expect(clearedScore.data).toBeNull();
 
     const jsonNullResponse = await testAdmin().rpc("save_assessment_response", {
       p_owner_id: ownerAId,
@@ -538,10 +532,12 @@ test.describe("Phase 8 interactive assessment engine", () => {
       p_is_flagged: false,
     });
     failOnError(jsonNullResponse.error, "Save JSON-null response");
-    expect(jsonNullResponse.data?.ok).toBe(true);
-    expect(jsonNullResponse.data?.mode).toBe("learning");
-    expect(jsonNullResponse.data?.feedback?.answered ?? false).toBe(false);
-    expect(Object.hasOwn(jsonNullResponse.data?.feedback ?? {}, "correctAnswer")).toBe(false);
+    expect(jsonNullResponse.data).toMatchObject({ ok: true, mode: "learning", saved: true });
+    expect(jsonNullResponse.data?.feedback).toBeUndefined();
+    const clearedJsonNullScore = await testAdmin().from("assessment_objective_scores")
+      .select("attempt_question_id").eq("attempt_question_id", objective!.id).maybeSingle();
+    failOnError(clearedJsonNullScore.error, "Verify unanswered score removal");
+    expect(clearedJsonNullScore.data).toBeNull();
 
     const multipleResponse = questions.find((question) => question.question_type === "multiple_response");
     expect(multipleResponse).toBeDefined();
@@ -563,6 +559,68 @@ test.describe("Phase 8 interactive assessment engine", () => {
     expect(invalidMultipleResponseArray.data?.ok).toBe(false);
     expect(["invalid_multiple_response_items", "invalid_response_shape"])
       .toContain(invalidMultipleResponseArray.data?.error);
+    for (const whitespaceOnly of [" \t ", "\r\n", "\u00a0", "\u3000", " \t\u3000\n"]) {
+      const whitespaceResponse = await testAdmin().rpc("save_assessment_response", {
+        p_owner_id: ownerAId,
+        p_attempt_id: attemptId,
+        p_attempt_question_id: multipleResponse!.id,
+        p_response_payload: [whitespaceOnly],
+        p_is_flagged: false,
+      });
+      failOnError(whitespaceResponse.error, "Reject whitespace-only multiple-response item");
+      expect(whitespaceResponse.data).toMatchObject({ ok: false, error: "invalid_multiple_response_items" });
+    }
+    const oversizedMultipleResponse = await testAdmin().rpc("save_assessment_response", {
+      p_owner_id: ownerAId,
+      p_attempt_id: attemptId,
+      p_attempt_question_id: multipleResponse!.id,
+      p_response_payload: Array.from({ length: 9 }, (_, index) => `choice-${index}`),
+      p_is_flagged: false,
+    });
+    expect(oversizedMultipleResponse.data).toMatchObject({ ok: false, error: "invalid_multiple_response_items" });
+    const overlongMultipleResponseItem = await testAdmin().rpc("save_assessment_response", {
+      p_owner_id: ownerAId,
+      p_attempt_id: attemptId,
+      p_attempt_question_id: multipleResponse!.id,
+      p_response_payload: ["x".repeat(501)],
+      p_is_flagged: false,
+    });
+    expect(overlongMultipleResponseItem.data).toMatchObject({ ok: false, error: "invalid_multiple_response_items" });
+    const invalidArrayPersistence = await testAdmin().from("assessment_responses")
+      .select("response_payload").eq("attempt_question_id", multipleResponse!.id).maybeSingle();
+    failOnError(invalidArrayPersistence.error, "Verify invalid multiple-response arrays were not saved");
+    expect(invalidArrayPersistence.data).toBeNull();
+    const savedMultipleResponse = await testAdmin().rpc("save_assessment_response", {
+      p_owner_id: ownerAId,
+      p_attempt_id: attemptId,
+      p_attempt_question_id: multipleResponse!.id,
+      p_response_payload: ["synthetic choice"],
+      p_is_flagged: false,
+    });
+    failOnError(savedMultipleResponse.error, "Save a valid multiple-response array");
+    expect(savedMultipleResponse.data?.feedback?.answered).toBe(true);
+    const savedMultipleScore = await testAdmin().from("assessment_objective_scores")
+      .select("answered").eq("attempt_question_id", multipleResponse!.id).single();
+    failOnError(savedMultipleScore.error, "Verify the valid multiple-response score");
+    expect(savedMultipleScore.data?.answered).toBe(true);
+    const emptyArrayClear = await testAdmin().rpc("save_assessment_response", {
+      p_owner_id: ownerAId,
+      p_attempt_id: attemptId,
+      p_attempt_question_id: multipleResponse!.id,
+      p_response_payload: [],
+      p_is_flagged: false,
+    });
+    failOnError(emptyArrayClear.error, "Clear a multiple-response answer with an empty array");
+    expect(emptyArrayClear.data).toMatchObject({ ok: true, mode: "learning", saved: true });
+    expect(emptyArrayClear.data?.feedback).toBeUndefined();
+    const clearedArrayResponse = await testAdmin().from("assessment_responses")
+      .select("response_payload").eq("attempt_question_id", multipleResponse!.id).single();
+    failOnError(clearedArrayResponse.error, "Verify the empty array was saved");
+    expect(clearedArrayResponse.data?.response_payload).toEqual([]);
+    const clearedArrayScore = await testAdmin().from("assessment_objective_scores")
+      .select("attempt_question_id").eq("attempt_question_id", multipleResponse!.id).maybeSingle();
+    failOnError(clearedArrayScore.error, "Verify the empty array removed the objective score");
+    expect(clearedArrayScore.data).toBeNull();
 
     await answerInput.fill("unrelated response");
     await expect(page.getByRole("status").filter({ hasText: "Not quite" })).toBeVisible({ timeout: 15_000 });
@@ -573,6 +631,23 @@ test.describe("Phase 8 interactive assessment engine", () => {
     await page.goto(`/review/${reviewSessionId}`);
     await page.getByRole("link", { name: "Learning Mode Resume" }).click();
     await expect(page).toHaveURL(`/assessments/${attemptId}`, { timeout: 20_000 });
+
+    const { error: answerKeyDeleteError } = await testAdmin().from("assessment_attempt_answer_keys").delete()
+      .eq("attempt_question_id", multipleResponse!.id).eq("owner_id", ownerAId);
+    failOnError(answerKeyDeleteError, "Remove an isolated answer key for the validation test");
+    const missingAnswerKey = await testAdmin().rpc("save_assessment_response", {
+      p_owner_id: ownerAId,
+      p_attempt_id: attemptId,
+      p_attempt_question_id: multipleResponse!.id,
+      p_response_payload: ["synthetic choice"],
+      p_is_flagged: false,
+    });
+    failOnError(missingAnswerKey.error, "Reject response without its protected answer key");
+    expect(missingAnswerKey.data).toMatchObject({ ok: false, error: "answer_key_missing" });
+    const unchangedResponse = await testAdmin().from("assessment_responses")
+      .select("response_payload").eq("attempt_question_id", multipleResponse!.id).maybeSingle();
+    failOnError(unchangedResponse.error, "Verify missing-key response was not persisted");
+    expect(unchangedResponse.data?.response_payload).toEqual([]);
   });
 
   test("Exam Mode withholds protected keys, scores on submit, records mistakes, and submits concurrently once", async ({ page }) => {
@@ -745,27 +820,136 @@ test.describe("Phase 8 interactive assessment engine", () => {
     });
     failOnError(submitted.error, "Submit concurrent essay evaluation fixture");
     expect(submitted.data?.ok).toBe(true);
-    const concurrentEvaluations = await Promise.all(concurrentEssays.map((essay, index) => testAdmin().rpc(
-      "save_assessment_essay_evaluation",
-      {
+
+    const { data: pendingConcurrentSummary, error: pendingConcurrentSummaryError } = await testAdmin()
+      .from("assessment_summaries")
+      .select("essay_score,essay_pending_count,essay_unanswered_count,overall_score")
+      .eq("attempt_id", concurrentAttemptId).eq("owner_id", ownerAId).single();
+    failOnError(pendingConcurrentSummaryError, "Verify pending concurrent essay summary");
+    expect(pendingConcurrentSummary).toMatchObject({
+      essay_score: null,
+      essay_pending_count: 2,
+      essay_unanswered_count: 0,
+      overall_score: null,
+    });
+    const { data: pendingSubjectSummaries, error: pendingSubjectSummariesError } = await testAdmin()
+      .from("assessment_subject_summaries")
+      .select("essay_score,essay_pending_count,essay_unanswered_count")
+      .eq("attempt_id", concurrentAttemptId).eq("owner_id", ownerAId);
+    failOnError(pendingSubjectSummariesError, "Verify pending subject essay summaries");
+    expect(pendingSubjectSummaries?.reduce((total, row) => total + row.essay_pending_count, 0)).toBe(2);
+    expect(pendingSubjectSummaries?.filter((row) => row.essay_pending_count > 0)
+      .every((row) => row.essay_score === null)).toBe(true);
+
+    const crossOwnerEvaluation = await independentTestAdmin().rpc("save_assessment_essay_evaluation", {
+      p_owner_id: ownerBId,
+      p_attempt_question_id: concurrentEssays[0].id,
+      p_score: 50,
+      p_feedback: "Synthetic cross-owner rejection test.",
+      p_rubric_results: { crossOwnerTest: true },
+      p_evaluator_kind: "deterministic_mock",
+      p_evaluator_model: "concept-coverage-v1",
+    });
+    failOnError(crossOwnerEvaluation.error, "Reject cross-owner essay evaluation");
+    expect(crossOwnerEvaluation.data).toMatchObject({ ok: false, error: "evaluation_unavailable" });
+
+    const makeEvaluationRequest = (essay: AttemptQuestionRow, score: number, feedback: string) =>
+      independentTestAdmin().rpc("save_assessment_essay_evaluation", {
         p_owner_id: ownerAId,
         p_attempt_question_id: essay.id,
-        p_score: evaluations[index].score,
-        p_feedback: evaluations[index].feedback,
-        p_rubric_results: evaluations[index].rubricResults,
+        p_score: score,
+        p_feedback: feedback,
+        p_rubric_results: { concurrentTest: true },
         p_evaluator_kind: "deterministic_mock",
         p_evaluator_model: "concept-coverage-v1",
-      },
-    )));
+      });
+    const nullRubricResult = await testAdmin().rpc("save_assessment_essay_evaluation", {
+      p_owner_id: ownerAId,
+      p_attempt_question_id: concurrentEssays[0].id,
+      p_score: 50,
+      p_feedback: "Synthetic rubric-null rejection test.",
+      p_rubric_results: null,
+      p_evaluator_kind: "deterministic_mock",
+      p_evaluator_model: "concept-coverage-v1",
+    });
+    failOnError(nullRubricResult.error, "Reject SQL NULL rubric results");
+    expect(nullRubricResult.data).toMatchObject({ ok: false, error: "invalid_evaluation" });
+    const nullEvaluatorKind = await testAdmin().rpc("save_assessment_essay_evaluation", {
+      p_owner_id: ownerAId,
+      p_attempt_question_id: concurrentEssays[0].id,
+      p_score: 50,
+      p_feedback: "Synthetic evaluator-null rejection test.",
+      p_rubric_results: {},
+      p_evaluator_kind: null,
+      p_evaluator_model: "concept-coverage-v1",
+    });
+    failOnError(nullEvaluatorKind.error, "Reject SQL NULL evaluator kind");
+    expect(nullEvaluatorKind.data).toMatchObject({ ok: false, error: "invalid_evaluation" });
+    const concurrentEvaluations = await Promise.all([
+      ...concurrentEssays.map((essay, index) =>
+        makeEvaluationRequest(essay, evaluations[index].score, evaluations[index].feedback)),
+      makeEvaluationRequest(
+        concurrentEssays[0],
+        evaluations[0].score === 0 ? 1 : evaluations[0].score - 1,
+        "Concurrent duplicate evaluation must not overwrite the first result.",
+      ),
+    ]);
     expect(concurrentEvaluations.every((result) => !result.error && result.data?.ok)).toBe(true);
+    expect([concurrentEvaluations[0], concurrentEvaluations[2]]
+      .filter((result) => result.data?.alreadyEvaluated)).toHaveLength(1);
+    const { data: savedConcurrentEvaluations, error: savedConcurrentEvaluationsError } = await testAdmin()
+      .from("assessment_essay_evaluations").select("attempt_question_id,evaluation_status,score")
+      .eq("attempt_id", concurrentAttemptId).eq("owner_id", ownerAId);
+    failOnError(savedConcurrentEvaluationsError, "Verify serialized essay evaluations");
+    expect(savedConcurrentEvaluations).toHaveLength(2);
+    expect(savedConcurrentEvaluations?.every((evaluation) => evaluation.evaluation_status === "completed")).toBe(true);
     const { data: concurrentSummary, error: concurrentSummaryError } = await testAdmin().from("assessment_summaries")
-      .select("essay_score,essay_pending_count,overall_score")
-      .eq("attempt_id", concurrentAttemptId).single();
+      .select("objective_score,objective_possible,essay_score,essay_possible,essay_pending_count,overall_score")
+      .eq("attempt_id", concurrentAttemptId).eq("owner_id", ownerAId).single();
     failOnError(concurrentSummaryError, "Verify concurrent essay summary refresh");
-    const expectedEssayTotal = evaluations.reduce((total, result) => total + result.score, 0);
-    expect(Number(concurrentSummary?.essay_score)).toBe(expectedEssayTotal);
+    const expectedEssayTotal = (savedConcurrentEvaluations ?? [])
+      .reduce((total, result) => total + Number(result.score), 0);
+    expect(Number(concurrentSummary?.essay_score)).toBeCloseTo(expectedEssayTotal, 2);
     expect(concurrentSummary?.essay_pending_count).toBe(0);
-    expect(concurrentSummary?.overall_score).not.toBeNull();
+    expect(concurrentSummary?.overall_score).toBeCloseTo(
+      100 * (Number(concurrentSummary?.objective_score) + expectedEssayTotal)
+        / (Number(concurrentSummary?.objective_possible) + Number(concurrentSummary?.essay_possible)),
+      2,
+    );
+
+    const { data: subjectSummaries, error: subjectSummariesError } = await testAdmin()
+      .from("assessment_subject_summaries")
+      .select("objective_score,objective_possible,essay_score,essay_possible,essay_pending_count")
+      .eq("attempt_id", concurrentAttemptId).eq("owner_id", ownerAId);
+    failOnError(subjectSummariesError, "Verify completed subject summary refresh");
+    expect(subjectSummaries?.length).toBeGreaterThan(0);
+    expect(subjectSummaries?.reduce((total, row) => total + Number(row.essay_score), 0))
+      .toBeCloseTo(Number(concurrentSummary?.essay_score), 2);
+    expect(subjectSummaries?.reduce((total, row) => total + Number(row.objective_score), 0))
+      .toBeCloseTo(Number(concurrentSummary?.objective_score), 2);
+    expect(subjectSummaries?.reduce((total, row) => total + Number(row.essay_pending_count), 0)).toBe(0);
+
+    const conflictingRetry = await independentTestAdmin().rpc("save_assessment_essay_evaluation", {
+      p_owner_id: ownerAId,
+      p_attempt_question_id: concurrentEssays[0].id,
+      p_score: evaluations[0].score === 0 ? 1 : evaluations[0].score - 1,
+      p_feedback: "A later conflicting retry must not overwrite the completed evaluation.",
+      p_rubric_results: { conflictingRetry: true },
+      p_evaluator_kind: "deterministic_mock",
+      p_evaluator_model: "concept-coverage-v1",
+    });
+    failOnError(conflictingRetry.error, "Verify idempotent conflicting essay evaluation retry");
+    expect(conflictingRetry.data).toMatchObject({ ok: true, alreadyEvaluated: true, status: "completed" });
+    const { data: retrySummary, error: retrySummaryError } = await testAdmin().from("assessment_summaries")
+      .select("essay_score,essay_pending_count,overall_score")
+      .eq("attempt_id", concurrentAttemptId).eq("owner_id", ownerAId).single();
+    failOnError(retrySummaryError, "Verify conflicting retry preserved the assessment summary");
+    expect(retrySummary).toEqual(concurrentSummary
+      && {
+        essay_score: concurrentSummary.essay_score,
+        essay_pending_count: concurrentSummary.essay_pending_count,
+        overall_score: concurrentSummary.overall_score,
+      });
   });
 
   test("owner RLS hides attempts from the second account", async ({ page }) => {
@@ -777,9 +961,17 @@ test.describe("Phase 8 interactive assessment engine", () => {
     const hidden = await ownerB.from("assessment_attempts").select("id").eq("id", attemptId);
     expect(hidden.error).toBeNull();
     expect(hidden.data).toEqual([]);
-    await login(page, ownerBEmail, ownerBPassword);
-    await page.goto(`/assessments/${attemptId}`);
-    await expect(page).toHaveURL(/\/review(?:\?|$)/);
+    const browser = page.context().browser();
+    if (!browser) throw new Error("Could not create an isolated browser context for the second owner.");
+    const ownerBContext = await browser.newContext();
+    try {
+      const ownerBPage = await ownerBContext.newPage();
+      await login(ownerBPage, ownerBEmail, ownerBPassword);
+      await ownerBPage.goto(`/assessments/${attemptId}`);
+      await expect(ownerBPage).toHaveURL(/\/review(?:\?|$)/);
+    } finally {
+      await ownerBContext.close();
+    }
   });
 
   test("PRC TOS attempt results retain the official subject breakdown", async ({ page }) => {

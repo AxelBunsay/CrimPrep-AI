@@ -55,7 +55,7 @@
 - Exam deadlines are generated and checked using PostgreSQL timestamps. Client timers cannot alter the stored deadline; late saves are rejected and submission is serialized/idempotent.
 - Objective scoring runs server-side. Multiple-response scoring uses exact-set equality, and unanswered items are counted separately.
 - Essay results remain pending until an evaluator writes a completed result. The deterministic evaluator is test-only and explicitly disclaims factual accuracy; live provider evaluation remains disabled until verified and wired through existing quota safeguards.
-- Migration `202612030003_phase8_assessment_engine.sql` is local only. Do not execute it remotely or use automated `db push` before review and deployment preparation.
+- Migration `202612030003_phase8_assessment_engine.sql` maps to the already-applied Testing record `20261203044002 — phase8_assessment_engine_corrected`. The latest supplied local-to-remote comparison reports three Phase 8 function-body differences; preserve local validation and concurrency protections pending review of the [Phase 8 reconciliation proposal](./PHASE11_PHASE8_RECONCILIATION_PROPOSAL.md). Do not reapply or push the migration.
 
 ## Phase 7 controls
 

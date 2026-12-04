@@ -62,6 +62,24 @@ describe("Phase 7 mock provider isolation", () => {
     expect(isPhase7MockGenerationAllowed()).toBe(false);
   });
 
+  it("allows the mock only for the explicit disposable Phase 11 loopback endpoint", () => {
+    for (const [name, value] of Object.entries({
+      ...validEnvironment,
+      AI_TEST_ALLOWED_PROJECT_REF: "",
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:56001",
+      PHASE11_LOCAL_E2E_ENABLED: "true",
+    })) vi.stubEnv(name, value);
+    expect(isPhase7MockGenerationAllowed()).toBe(true);
+
+    vi.stubEnv("PHASE11_LOCAL_E2E_ENABLED", "false");
+    expect(isPhase7MockGenerationAllowed()).toBe(false);
+    vi.stubEnv("PHASE11_LOCAL_E2E_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:56002");
+    expect(isPhase7MockGenerationAllowed()).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://wuotozejmcgnqclsdufx.supabase.co");
+    expect(isPhase7MockGenerationAllowed()).toBe(false);
+  });
+
   it.each(["quiz", "essay", "mixed"] as const)("creates source-matched %s response with protected answer data separated by caller", async (format) => {
     for (const [name, value] of Object.entries(validEnvironment)) vi.stubEnv(name, value);
     const provider = new TestOnlyMockProvider();

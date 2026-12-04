@@ -1,15 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
+import { createE2ETestAdmin } from "./phase11-local-admin";
+import { e2eTestEnvironment } from "./test-environment";
 
-const expectedRef = "wuotozejmcgnqclsdufx";
-const testUrl = process.env.PHASE7_TEST_SUPABASE_URL ?? "";
-const publishableKey = process.env.PHASE7_TEST_PUBLISHABLE_KEY ?? "";
-const serviceRoleKey = process.env.PHASE7_TEST_SERVICE_ROLE_KEY ?? "";
-const ownerAEmail = process.env.PHASE7_OWNER_A_EMAIL ?? "";
-const ownerAPassword = process.env.PHASE7_OWNER_A_PASSWORD ?? "";
-const ownerBEmail = process.env.PHASE7_OWNER_B_EMAIL ?? "";
-const ownerBPassword = process.env.PHASE7_OWNER_B_PASSWORD ?? "";
+const {
+  testUrl,
+  publishableKey,
+  serviceRoleKey,
+  ownerAEmail,
+  ownerAPassword,
+  ownerBEmail,
+  ownerBPassword,
+} = e2eTestEnvironment;
 const scenario = process.env.PHASE7_TEST_MOCK_SCENARIO ?? "success";
 type GeneratedQuestionRow = {
   id: string;
@@ -19,20 +22,11 @@ type GeneratedQuestionRow = {
   pdf_pages: number[];
 };
 
-let projectMatches = false;
-try {
-  const parsed = new URL(testUrl);
-  projectMatches = parsed.protocol === "https:" && parsed.hostname === `${expectedRef}.supabase.co`;
-} catch {}
-
-const enabled = process.env.NODE_ENV !== "production"
-  && process.env.AI_ENABLED === "false"
-  && process.env.PHASE7_E2E_ENABLED === "true"
-  && projectMatches
-  && Boolean(publishableKey && serviceRoleKey && ownerAEmail && ownerAPassword && ownerBEmail && ownerBPassword);
+const enabled = e2eTestEnvironment.enabled;
 
 const runTag = `phase7-e2e-${Date.now()}-${randomUUID().slice(0, 8)}`;
 let admin: SupabaseClient | null = null;
+let ownerStorageClient: SupabaseClient | null = null;
 let ownerAId = "";
 let savedQuota: { app_limit: number; user_limit: number; window_minutes: number; reservation_timeout_minutes: number } | null = null;
 const suiteUsageAttemptIds: string[] = [];
@@ -41,6 +35,11 @@ const runStoragePaths: string[] = [];
 function testAdmin() {
   if (!admin) throw new Error("Phase 7 test admin is not initialized.");
   return admin;
+}
+
+function ownerStorage() {
+  if (!ownerStorageClient) throw new Error("The authenticated local test owner is not initialized for Storage.");
+  return ownerStorageClient;
 }
 
 async function login(page: Page, email: string, password: string) {
@@ -225,15 +224,23 @@ async function setupSources(page: Page) {
 const hasIntegrationEnv = enabled;
 
 test.describe("Phase 7 isolated Review Studio integration", () => {
-  test.skip(!hasIntegrationEnv, "Requires explicit CrimPrep-AI-Testing URL/ref, both test users, test keys, and AI_ENABLED=false.");
+  test.skip(!hasIntegrationEnv, "Requires the explicit Testing or disposable Phase 11 local gate, two synthetic users, and AI_ENABLED=false.");
   test.describe.configure({ mode: "serial" });
 
   test.beforeAll(async () => {
-    admin = createClient(testUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    admin = createE2ETestAdmin(testUrl, publishableKey, serviceRoleKey);
     const { data: users, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     const ownerA = users?.users.find((user) => user.email === ownerAEmail);
     if (error || !ownerA) throw new Error("Configured Phase 7 test owner A was not found.");
     ownerAId = ownerA.id;
+    ownerStorageClient = createClient(testUrl, publishableKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const ownerSignIn = await ownerStorageClient.auth.signInWithPassword({
+      email: ownerAEmail,
+      password: ownerAPassword,
+    });
+    if (ownerSignIn.error) throw new Error("Could not authenticate the synthetic owner for Storage tests.");
     const { data: quota, error: quotaError } = await admin.from("ai_quota_config").select("app_limit,user_limit,window_minutes,reservation_timeout_minutes").eq("id", true).single();
     if (quotaError || !quota) throw new Error("Test database quota configuration is missing.");
     savedQuota = quota;
@@ -243,10 +250,10 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     if (!admin || !ownerAId) return;
     if (runStoragePaths.length) {
       const uniquePaths = [...new Set(runStoragePaths)];
-      const { error: storageCleanupError } = await admin.storage.from("review-materials").remove(uniquePaths);
-      if (storageCleanupError) throw new Error("Could not remove run-scoped authenticated Storage API fixtures.");
+      const { error: storageCleanupError } = await ownerStorage().storage.from("review-materials").remove(uniquePaths);
+      if (storageCleanupError) throw new Error("Could not remove run-scoped Storage fixtures through owner-scoped access.");
       for (const path of uniquePaths) {
-        const { data, error } = await admin.storage.from("review-materials").download(path);
+        const { data, error } = await ownerStorage().storage.from("review-materials").download(path);
         if (!error || data) throw new Error("A run-scoped authenticated Storage API fixture remains after cleanup.");
       }
     }
@@ -268,10 +275,10 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     if (materials.error) throw new Error("Could not find run-scoped material fixtures for cleanup.");
     const paths = (materials.data ?? []).flatMap((material) => material.storage_path ? [material.storage_path] : []);
     if (paths.length) {
-      const { error: materialStorageCleanupError } = await admin.storage.from("review-materials").remove(paths);
-      if (materialStorageCleanupError) throw new Error("Could not remove run-scoped PDF material fixtures.");
+      const { error: materialStorageCleanupError } = await ownerStorage().storage.from("review-materials").remove(paths);
+      if (materialStorageCleanupError) throw new Error("Could not remove run-scoped PDF material through owner-scoped access.");
       for (const path of paths) {
-        const { data, error } = await admin.storage.from("review-materials").download(path);
+        const { data, error } = await ownerStorage().storage.from("review-materials").download(path);
         if (!error || data) throw new Error("A run-scoped PDF material remains in private Storage after cleanup.");
       }
     }
@@ -316,9 +323,6 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     const material = await testAdmin().from("materials").select("id,storage_path").eq("owner_id", ownerAId).eq("title", title).single();
     expect(material.error).toBeNull();
     expect(material.data?.storage_path).toMatch(new RegExp(`^${ownerAId}/.*\\.pdf$`));
-    const storedFile = await testAdmin().storage.from("review-materials").download(material.data!.storage_path!);
-    expect(storedFile.error).toBeNull();
-    expect(storedFile.data).not.toBeNull();
     const ownerClient = createClient(testUrl, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const ownerSignIn = await ownerClient.auth.signInWithPassword({ email: ownerAEmail, password: ownerAPassword });
     expect(ownerSignIn.error).toBeNull();
@@ -381,7 +385,7 @@ test.describe("Phase 7 isolated Review Studio integration", () => {
     expect(crossOwnerRead.error).not.toBeNull();
 
     for (const rejectedPath of [oversizedPath, nonPdfPath, crossOwnerWritePath]) {
-      const { data, error } = await testAdmin().storage.from("review-materials").download(rejectedPath);
+      const { data, error } = await ownerStorage().storage.from("review-materials").download(rejectedPath);
       expect(error).not.toBeNull();
       expect(data).toBeNull();
     }

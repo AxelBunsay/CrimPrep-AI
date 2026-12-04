@@ -55,12 +55,6 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
     }
   }
 
-  const { data: refreshed, error: refreshError } = await trusted.rpc("refresh_phase9_smart_review", {
-    p_owner_id: ownerId,
-  });
-  if (refreshError) return { ok: false, error: `smart_review_refresh_failed:${refreshError.message}` };
-  if (!refreshed?.ok) return { ok: false, error: "smart_review_refresh_rejected" };
-
   const [
     { data: events, error: eventsError },
     { data: summaries, error: summariesError },
@@ -150,6 +144,12 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
   const { error: snapshotError } = await trusted.from("mastery_snapshots")
     .upsert(masterySnapshots, { onConflict: "id", ignoreDuplicates: true });
   if (snapshotError) return { ok: false, error: `mastery_snapshot_save_failed:${snapshotError.message}` };
+
+  const { data: refreshed, error: refreshError } = await trusted.rpc("refresh_phase9_smart_review", {
+    p_owner_id: ownerId,
+  });
+  if (refreshError) return { ok: false, error: `smart_review_refresh_failed:${refreshError.message}` };
+  if (!refreshed?.ok) return { ok: false, error: "smart_review_refresh_rejected" };
 
   const accuracy = attempted ? correct / attempted : null;
   const recommended = recommendDifficulty(accuracy, attempted,

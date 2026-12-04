@@ -9,6 +9,96 @@ const phase9Migration = readFileSync("supabase/migrations/202612040001_phase9_ad
 const phase9IncrementalMigration = readFileSync("supabase/migrations/202612040002_phase9_incremental_completion.sql", "utf8");
 
 describe("database migration security", () => {
+  describe("migration-source reconciliation safeguards", () => {
+    it("keeps the four reconciled Phase 7 RPC bodies syntactically complete", () => {
+      const functionNames = [
+        "create_ai_generation_job",
+        "reserve_ai_quota",
+        "settle_ai_usage",
+        "record_ai_provider_attempt",
+      ];
+
+      for (const functionName of functionNames) {
+        const definition = aiMigration.match(
+          new RegExp(`create or replace function public\\.${functionName}\\([\\s\\S]*?\\n\\$\\$;`, "i"),
+        )?.[0];
+        expect(definition, `${functionName} definition should exist`).toBeDefined();
+        expect(definition, `${functionName} should end with the function block terminator`).toMatch(/\bend;\s*\$\$;\s*$/i);
+        expect(definition, `${functionName} must not end with a conditional terminator`).not.toMatch(/\bend if;\s*\$\$;\s*$/i);
+      }
+    });
+
+    it("qualifies outer-table columns in both reconciled Phase 7.5 policies", () => {
+      expect(tosMigration).toMatch(/link\.source_reference_id\s*=\s*exam_source_references\.id/i);
+      expect(tosMigration).not.toMatch(/link\.source_reference_id\s*=\s*id\b/i);
+      expect(tosMigration).toMatch(/c\.blueprint_subject_id\s*=\s*user_material_tos_mappings\.blueprint_subject_id/i);
+      expect(tosMigration).not.toMatch(/c\.blueprint_subject_id\s*=\s*blueprint_subject_id\b/i);
+    });
+  });
+
+  describe("Phase 8 function reconciliation safeguards", () => {
+    const getFunctionDefinition = (functionName: string) => {
+      const definition = assessmentMigration.match(
+        new RegExp(`create or replace function public\\.${functionName}\\([\\s\\S]*?\\n\\$\\$;`, "i"),
+      )?.[0];
+      if (!definition) throw new Error(`Missing Phase 8 function definition: ${functionName}`);
+      return definition;
+    };
+
+    it("preserves deployed normalization order", () => {
+      expect(getFunctionDefinition("normalize_assessment_text"))
+        .toContain("select lower(btrim(regexp_replace(normalize(coalesce(p_value, ''), NFKC), '\\s+', ' ', 'g')));");
+    });
+
+    it("validates answer availability before writing and keeps stricter multiple-response bounds", () => {
+      const response = getFunctionDefinition("save_assessment_response");
+      const keyLookup = response.indexOf("select key.answer_payload");
+      const answerKeyGuard = response.indexOf("if answer_payload is null");
+      const responseInsert = response.indexOf("insert into public.assessment_responses");
+      const scoreCalculation = response.indexOf("score_result := public.score_assessment_objective");
+
+      expect(keyLookup).toBeGreaterThanOrEqual(0);
+      expect(answerKeyGuard).toBeGreaterThan(keyLookup);
+      expect(scoreCalculation).toBeGreaterThan(answerKeyGuard);
+      expect(responseInsert).toBeGreaterThan(scoreCalculation);
+      expect(response).toContain("jsonb_array_length(normalized_response) > 8");
+      expect(response).toContain("length(btrim(item.value #>> '{}')) not between 1 and 500");
+      expect(response).toContain("public.normalize_assessment_text(item.value #>> '{}') = ''");
+      expect(response).not.toContain("jsonb_array_length(normalized_response) = 0");
+      expect(response).toMatch(/where id = p_attempt_id and owner_id = p_owner_id for update/i);
+      expect(response).toContain("where id = p_attempt_question_id and attempt_id = p_attempt_id and owner_id = p_owner_id");
+      expect(response).toContain("timer.deadline_at <= clock_timestamp()");
+
+      const unansweredBranch = response.match(
+        /if not coalesce\(\(score_result->>'answered'\)::boolean, false\) then([\s\S]*?)end if;/i,
+      )?.[1];
+      expect(unansweredBranch).toBeDefined();
+      expect(unansweredBranch).toContain("delete from public.assessment_objective_scores");
+      expect(unansweredBranch).toContain("'saved', true");
+      expect(unansweredBranch).not.toContain("'feedback'");
+    });
+
+    it("serializes essay evaluation and refreshes summaries after completion", () => {
+      const evaluation = getFunctionDefinition("save_assessment_essay_evaluation");
+      const attemptLock = evaluation.indexOf("for update of a");
+      const evaluationLock = evaluation.indexOf("for update of e");
+      const completionUpdate = evaluation.indexOf("update public.assessment_essay_evaluations");
+      const summaryRefresh = evaluation.indexOf("perform public.refresh_assessment_summary");
+
+      expect(evaluation).toContain("a.owner_id = p_owner_id");
+      expect(evaluation).toContain("q.question_type = 'essay' and a.status in ('submitted', 'expired')");
+      expect(evaluation).toContain("p_rubric_results is null");
+      expect(evaluation).toContain("p_evaluator_kind is null");
+      expect(evaluation).toContain("jsonb_typeof(p_rubric_results) <> 'object'");
+      expect(evaluation).toContain("p_evaluator_kind not in ('deterministic_mock', 'provider', 'instructor')");
+      expect(evaluation).toContain("evaluation.evaluation_status not in ('pending', 'failed')");
+      expect(attemptLock).toBeGreaterThanOrEqual(0);
+      expect(evaluationLock).toBeGreaterThan(attemptLock);
+      expect(completionUpdate).toBeGreaterThan(evaluationLock);
+      expect(summaryRefresh).toBeGreaterThan(completionUpdate);
+    });
+  });
+
   it("backfills a null-safe non-empty full name", () => {
     expect(profilesMigration).toContain("coalesce(");
     expect(profilesMigration).toContain("btrim(u.raw_user_meta_data->>'full_name')");

@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { createRequire } from "node:module";
+import { createTestingAppEnvironmentOverrides } from "./scripts/phase11/testing-admin-contract";
 
 const { loadEnvConfig } = createRequire(import.meta.url)("@next/env");
 loadEnvConfig(process.cwd());
@@ -45,6 +46,9 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: testUrl!,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.PHASE7_TEST_PUBLISHABLE_KEY!,
       SUPABASE_SERVICE_ROLE_KEY: process.env.PHASE7_TEST_SERVICE_ROLE_KEY!,
+      GROQ_API_KEY: "",
+      CLOUDFLARE_API_TOKEN: "",
+      OPENROUTER_API_KEY: "",
       AI_ENABLED: "false",
       AI_FREE_ONLY: "true",
       AI_TEST_MOCK_ENABLED: "true",
@@ -54,6 +58,19 @@ export default defineConfig({
       AI_REQUEST_TIMEOUT_MS: process.env.PHASE7_TEST_MOCK_SCENARIO === "timeout"
         ? "5000"
         : process.env.PHASE7_TEST_TIMEOUT_MS ?? "30000",
+      PHASE11_TESTING_ADMIN_APPROVED: "",
+      PHASE11_TESTING_ADMIN_AUTH_KEY: "",
+      PHASE11_TESTING_ADMIN_DATABASE_URL: "",
+      PHASE11_TESTING_ADMIN_SSLROOTCERT: "",
+      PHASE11_TESTING_PROJECT_REF: "",
+      PHASE11_TESTING_SUPABASE_URL: "",
+      PHASE11_TESTING_OWNER_A_PASSWORD: "",
+      PHASE11_TESTING_OWNER_B_PASSWORD: "",
+      PHASE11_TESTING_COORDINATOR_ENABLED: "",
+      PHASE11_TESTING_COORDINATOR_URL: "",
+      PHASE11_TESTING_COORDINATOR_TOKEN: "",
+      PHASE11_TESTING_RUN_ID: "",
+      ...createTestingAppEnvironmentOverrides(process.env),
     },
   } : undefined,
 });

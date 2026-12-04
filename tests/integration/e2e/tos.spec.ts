@@ -2,28 +2,20 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { allocateTosQuestions } from "../../../src/lib/tos/allocation";
+import { createE2ETestAdmin } from "./phase11-local-admin";
+import { e2eTestEnvironment } from "./test-environment";
 
-const expectedRef = "wuotozejmcgnqclsdufx";
-const testUrl = process.env.PHASE7_TEST_SUPABASE_URL ?? "";
-const publishableKey = process.env.PHASE7_TEST_PUBLISHABLE_KEY ?? "";
-const serviceRoleKey = process.env.PHASE7_TEST_SERVICE_ROLE_KEY ?? "";
-const ownerAEmail = process.env.PHASE7_OWNER_A_EMAIL ?? "";
-const ownerAPassword = process.env.PHASE7_OWNER_A_PASSWORD ?? "";
-const ownerBEmail = process.env.PHASE7_OWNER_B_EMAIL ?? "";
-const ownerBPassword = process.env.PHASE7_OWNER_B_PASSWORD ?? "";
+const {
+  testUrl,
+  publishableKey,
+  serviceRoleKey,
+  ownerAEmail,
+  ownerAPassword,
+  ownerBEmail,
+  ownerBPassword,
+} = e2eTestEnvironment;
 const runTag = `phase75-e2e-${Date.now()}-${randomUUID().slice(0, 8)}`;
-const enabled = process.env.NODE_ENV !== "production"
-  && process.env.AI_ENABLED === "false"
-  && process.env.PHASE7_E2E_ENABLED === "true"
-  && Boolean(publishableKey && serviceRoleKey && ownerAEmail && ownerAPassword && ownerBEmail && ownerBPassword)
-  && (() => {
-    try {
-      const url = new URL(testUrl);
-      return url.protocol === "https:" && url.hostname === `${expectedRef}.supabase.co`;
-    } catch {
-      return false;
-    }
-  })();
+const enabled = e2eTestEnvironment.enabled;
 
 let admin: SupabaseClient | null = null;
 let ownerDataClient: SupabaseClient | null = null;
@@ -56,11 +48,11 @@ async function login(page: Page, email: string, password: string) {
 }
 
 test.describe("Phase 7.5 PRC TOS integration", () => {
-  test.skip(!enabled, "Requires Phase 7 test accounts, AI_ENABLED=false, and the exact CrimPrep-AI-Testing endpoint.");
+  test.skip(!enabled, "Requires the explicit Testing or disposable Phase 11 local gate, synthetic users, and AI_ENABLED=false.");
   test.describe.configure({ mode: "serial" });
 
   test.beforeAll(async () => {
-    admin = createClient(testUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    admin = createE2ETestAdmin(testUrl, publishableKey, serviceRoleKey);
     const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (usersError) throw new Error("Could not verify existing Phase 7 account identities.");
     ownerAId = users.users.find((user) => user.email?.toLowerCase() === ownerAEmail.toLowerCase())?.id ?? "";

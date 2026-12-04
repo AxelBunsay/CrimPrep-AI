@@ -59,6 +59,14 @@ select pg_temp.assert_true('unanswered objective remains distinct from incorrect
     '{"correctAnswer":"review"}'::jsonb)->>'answered' = 'false'
   and public.score_assessment_objective('identification', 'null'::jsonb,
     '{"correctAnswer":"review"}'::jsonb)->>'isCorrect' is null);
+select pg_temp.assert_true('assessment normalization collapses and trims whitespace after NFKC normalization',
+  public.normalize_assessment_text(E' \t  CrimPrep \n  AI  ') = 'crimprep ai');
+select pg_temp.assert_true('assessment normalization applies Unicode NFKC before lowercasing',
+  public.normalize_assessment_text(U&'\FF21\FF22\FF23  E\0301') = U&'abc \00E9');
+select pg_temp.assert_true('null, empty, and whitespace-only assessment responses normalize to empty',
+  public.normalize_assessment_text(null) = ''
+  and public.normalize_assessment_text('') = ''
+  and public.normalize_assessment_text(E' \t\n ') = '');
 select pg_temp.assert_true('essay results support pending without a score',
   exists (select 1 from pg_constraint where conrelid = 'public.assessment_essay_evaluations'::regclass
     and conname like '%evaluation_status%')

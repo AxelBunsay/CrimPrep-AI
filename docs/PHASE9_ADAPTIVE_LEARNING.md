@@ -97,11 +97,14 @@ Results observed in this worktree:
 - `npm audit`: **0 vulnerabilities**.
 - Phase 8 Playwright: **6/6 passed**, including the answered-only event-materialization regression.
 - Phase 9 Playwright: **6/6 passed** in the completed suite.
+- Phase 11 targeted rerun: Phase 8 **6/6 passed in 2.6 minutes** and Phase 9 **6/6 passed in 1.8 minutes** against the authorized Testing project. Deterministic mock generation/evaluation was used; no external provider was called.
 - Phase 7/7.5/9 success-config run: **16 passed, 8 skipped**. The gated Phase 8 and failure/timeout cases were run separately and passed: Phase 8 **6/6**, failure **1/1**, timeout **1/1**.
 - Final independent-RPC stress run: **4/4 selected tests passed**. Eight separate RPC clients concurrently materialized the same finalized answer (one insert, seven deduplications); eight cycle authorizations returned the same server-issued key; six Smart Review refreshes completed; eight same-cycle completions produced one effective update and seven idempotent results; a conflicting outcome was rejected; and two concurrent study-day reschedules returned controlled collision errors without changing the existing schedule.
 - `git diff --check`: passed.
 
 All browser tests used the configured CrimPrep-AI-Testing project with `AI_ENABLED=false` and deterministic mock generation. Test cleanup removed only records created by the run and restored the original quota.
+
+The Phase 9 rerun temporarily raised the quota because the read-only preflight showed the original limits were insufficient for the synthetic generation fixture. The suite teardown restored them, and a read-only post-run check verified `app_limit=20`, `user_limit=5`, `window_minutes=60`, and `reservation_timeout_minutes=10`. It also found zero rows for the designated owner in all seven Phase 9 learning tables and zero `phase9-e2e-*` subjects, materials, and review sessions. A separate post-run check found zero `phase8-e2e-*` subjects, materials, and review sessions. No existing records were deleted.
 
 ## Existing Synthetic-Record Audit
 

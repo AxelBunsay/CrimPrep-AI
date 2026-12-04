@@ -47,7 +47,7 @@ async function DashboardContent() {
         <div className="mx-auto max-w-295">
           <div className="mb-7">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-highlight">Student workspace</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-primary sm:text-4xl">Good to see you, {fullName}</h1>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-primary break-words sm:text-4xl">Good to see you, {fullName}</h1>
             <p className="mt-2 text-sm text-secondary">Your review overview is ready for upcoming study activity.</p>
           </div>
 
@@ -59,7 +59,7 @@ async function DashboardContent() {
                 <p className="mt-3 max-w-sm text-sm leading-6 text-secondary">Personalized study guidance will appear here when review activity and AI providers are available.</p>
                 <Link href="/review" className="mt-6 inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-primary hover:bg-hover">Start Review <ArrowUpRight size={15} /></Link>
               </div>
-              <div className="companion-orbit absolute -right-16 -top-20 size-72 rounded-full border border-violet-300/15" aria-hidden="true"><div className="absolute inset-12 rounded-full border border-violet-300/20" /><div className="absolute inset-24 rounded-full bg-violet-400/20 blur-xl" /></div>
+              <div className="companion-orbit absolute right-0 -top-20 size-72 rounded-full border border-violet-300/15 sm:-right-16" aria-hidden="true"><div className="absolute inset-12 rounded-full border border-violet-300/20" /><div className="absolute inset-24 rounded-full bg-violet-400/20 blur-xl" /></div>
             </article>
 
             <article className="relative min-h-62.5 rounded-lg border border-border bg-card p-5 xl:col-span-4">
