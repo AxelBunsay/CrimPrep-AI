@@ -517,7 +517,10 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   const { data: ownedSections } = await context.supabase.from("material_sections").select("id,material_id,topic_id,pdf_page_start,pdf_page_end").eq("owner_id", context.user.id);
   const { data: ownedTopics } = await context.supabase.from("topics").select("id,subject_id").eq("owner_id", context.user.id);
 
-  const coverage = validateCoverage({
+  const hasBuiltInSelection = Boolean(parsed.data.builtInLessonIds?.length || parsed.data.builtInCoverageIds?.length || parsed.data.builtInModuleIds?.length);
+  const coverage = hasBuiltInSelection
+    ? { ok: true as const, selectedMaterials: [], selectedSections: [], selectedTopics: [] }
+    : validateCoverage({
     subjectIds: parsed.data.subjectIds,
     materialIds: parsed.data.materialIds ?? [],
     sectionIds: parsed.data.sectionIds ?? [],
@@ -531,6 +534,7 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   const selectedSections = coverage.selectedSections ?? [];
   const selectedTopics = coverage.selectedTopics ?? [];
   const coverageParts = [`${parsed.data.subjectIds.length} subject(s)`];
+  if (hasBuiltInSelection) coverageParts.push(`${(parsed.data.builtInCoverageIds?.length ?? 0) + (parsed.data.builtInModuleIds?.length ?? 0) + (parsed.data.builtInLessonIds?.length ?? 0)} built-in selection(s)`);
   if (parsed.data.materialIds?.length) coverageParts.push(`${parsed.data.materialIds.length} book(s)`);
   if (parsed.data.sectionIds?.length) coverageParts.push(`${parsed.data.sectionIds.length} chapter(s)`);
   if (parsed.data.topicIds?.length) coverageParts.push(`${parsed.data.topicIds.length} topic(s)`);
@@ -568,6 +572,57 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
     sources.push({ owner_id: context.user.id, review_session_id: session.id, topic_id: topic.id });
   }
   await context.supabase.from("review_session_sources").insert(sources);
+  if (hasBuiltInSelection) {
+    const directLessonIds = parsed.data.builtInLessonIds ?? [];
+    const moduleIds = parsed.data.builtInModuleIds ?? [];
+    const coverageIds = parsed.data.builtInCoverageIds ?? [];
+
+    const [directLessons, chapterModules, coverageModules] = await Promise.all([
+      directLessonIds.length
+        ? context.supabase.from("learning_lessons").select("id,module_id").in("id", directLessonIds).eq("status", "published").eq("verification_status", "verified")
+        : Promise.resolve({ data: [] }),
+      moduleIds.length
+        ? context.supabase.from("learning_modules").select("id").in("id", moduleIds).eq("status", "published")
+        : Promise.resolve({ data: [] }),
+      coverageIds.length
+        ? context.supabase.from("learning_modules").select("id").in("coverage_area_id", coverageIds).eq("status", "published")
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const resolvedModuleIds = new Set<string>([
+      ...(directLessons.data ?? []).map((lesson) => lesson.module_id as string),
+      ...(chapterModules.data ?? []).map((module) => module.id as string),
+      ...(coverageModules.data ?? []).map((module) => module.id as string),
+    ]);
+    const lessons = resolvedModuleIds.size
+      ? await context.supabase.from("learning_lessons").select("id,module_id").in("module_id", [...resolvedModuleIds]).eq("status", "published").eq("verification_status", "verified")
+      : { data: directLessons.data ?? [] };
+
+    const lessonIds = new Set([
+      ...directLessonIds,
+      ...(lessons.data ?? []).map((lesson) => lesson.id as string),
+    ]);
+    const lessonRevisionRows = lessonIds.size
+      ? await context.supabase.from("lesson_revisions")
+        .select("id,lesson_id,version")
+        .in("lesson_id", [...lessonIds])
+        .eq("revision_status", "published")
+        .order("version", { ascending: false })
+      : { data: [] };
+    const seenLessons = new Set<string>();
+    const provenanceRows = (lessonRevisionRows.data ?? []).flatMap((revision) => {
+      if (seenLessons.has(revision.lesson_id as string)) return [];
+      seenLessons.add(revision.lesson_id as string);
+      return [{
+        owner_id: context.user.id,
+        review_session_id: session.id,
+        lesson_id: revision.lesson_id,
+        revision_id: revision.id,
+        source_snapshot: { lesson_id: revision.lesson_id, revision_id: revision.id, revision_version: revision.version, provenance: "built-in-lesson" },
+      }];
+    });
+    if (provenanceRows.length) await context.supabase.from("review_session_lesson_sources").insert(provenanceRows);
+  }
   revalidatePath("/review");
   return { error: "Review draft saved." };
 }

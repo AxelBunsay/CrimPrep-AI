@@ -49,11 +49,15 @@ export const reviewSchema = z.object({
   materialIds: z.array(z.string().uuid()).optional(),
   sectionIds: z.array(z.string().uuid()).optional(),
   topicIds: z.array(z.string().uuid()).optional(),
+  builtInLessonIds: z.array(z.string().uuid()).optional(),
+  builtInCoverageIds: z.array(z.string().uuid()).optional(),
+  builtInModuleIds: z.array(z.string().uuid()).optional(),
   pdfPageStart: z.coerce.number().int().min(1).optional(),
   pdfPageEnd: z.coerce.number().int().min(1).optional(),
 }).superRefine((value, ctx) => {
-  if (value.reviewMode === "custom" && value.subjectIds.length === 0) {
-    ctx.addIssue({ code: "custom", path: ["subjectIds"], message: "Select at least one owned subject." });
+  if (value.reviewMode === "custom" && value.subjectIds.length === 0
+    && !value.builtInLessonIds?.length && !value.builtInCoverageIds?.length && !value.builtInModuleIds?.length) {
+    ctx.addIssue({ code: "custom", path: ["subjectIds"], message: "Select at least one owned subject or built-in lesson." });
   }
   if (value.reviewMode === "prc_tos" && (!value.examBlueprintId || !value.tosSubjectIds?.length)) {
     ctx.addIssue({ code: "custom", path: ["tosSubjectIds"], message: "Select a published blueprint and at least one official subject area." });
@@ -88,6 +92,9 @@ export function parseReviewFormData(formData: FormData) {
     materialIds: formData.getAll("materialId").map(String).filter(Boolean),
     sectionIds: formData.getAll("sectionId").map(String).filter(Boolean),
     topicIds: formData.getAll("topicId").map(String).filter(Boolean),
+    builtInLessonIds: formData.getAll("builtInLessonId").map(String).filter(Boolean),
+    builtInCoverageIds: formData.getAll("builtInCoverageId").map(String).filter(Boolean),
+    builtInModuleIds: formData.getAll("builtInModuleId").map(String).filter(Boolean),
     pdfPageStart: formData.get("pdfPageStart") || undefined,
     pdfPageEnd: formData.get("pdfPageEnd") || undefined,
   });

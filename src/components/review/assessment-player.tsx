@@ -116,7 +116,10 @@ export function AssessmentPlayer({
 
   function renderAnswerControl() {
     const payload = currentQuestion.questionPayload;
-    const options = Array.isArray(payload.options) ? payload.options.filter((option): option is string => typeof option === "string") : [];
+    const payloadOptions = Array.isArray(payload.options) ? payload.options.filter((option): option is string => typeof option === "string") : [];
+    const options = currentQuestion.questionType === "true_false" && payloadOptions.length === 0
+      ? ["True", "False"]
+      : payloadOptions;
     if (currentQuestion.questionType === "multiple_choice" || currentQuestion.questionType === "true_false") {
       return <fieldset className="grid gap-2" aria-label="Answer options">
         {options.map((option) => <label key={option} className="flex min-h-12 items-center gap-3 rounded-md border border-border px-3 text-sm text-primary">

@@ -21,6 +21,12 @@ async function GeneratedReviewContent({ params }: { params: Promise<{ id: string
   const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
   const { data: session } = await supabase.from("review_sessions").select("id,title,status,format,difficulty,language,coverage_summary").eq("id", id).eq("owner_id", user.id).maybeSingle();
   if (!session) redirect("/review");
+  const { data: lessonSources } = await supabase.from("review_session_lesson_sources")
+    .select("lesson_id,revision_id,source_snapshot")
+    .eq("review_session_id", session.id)
+    .eq("owner_id", user.id)
+    .limit(1);
+  const isLessonPractice = Boolean(lessonSources?.length);
     const { data: tosSession } = await supabase.from("review_sessions").select("review_mode,exam_blueprint_id").eq("id", id).eq("owner_id", user.id).maybeSingle();
     const isTosReview = tosSession?.review_mode === "prc_tos";
 
@@ -59,7 +65,7 @@ async function GeneratedReviewContent({ params }: { params: Promise<{ id: string
         <div className="mx-auto max-w-295">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-highlight">Generated review</p>
           <h1 className="mt-2 text-3xl font-semibold text-primary">{session.title}</h1>
-          <p className="mt-2 text-sm text-secondary">{session.coverage_summary} • AI-generated practice material, not official examination content.</p>
+          <p className="mt-2 text-sm text-secondary">{session.coverage_summary} • {isLessonPractice ? "Pre-authored built-in lesson practice, not official examination content." : "AI-generated practice material, not official examination content."}</p>
           {isTosReview ? <p className="mt-3 inline-flex rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">PRC TOS-aligned practice only · not actual PRC examination questions</p> : null}
 
           {job ? <section className="mt-6 rounded-lg border border-border bg-card p-5"><div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold text-primary">Generation status</h2><span className="text-xs font-semibold uppercase text-highlight">{job.status}</span></div>{job.error_message ? <p className="mt-3 text-sm text-error">{job.error_message}</p> : null}</section> : null}

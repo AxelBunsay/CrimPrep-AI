@@ -61,4 +61,14 @@ Remaining gates: account for the Free Plan leaked-password limitation, perform r
 
 ## Next phase
 
-Phase 11 is not started. Do not begin it until Phase 10 review/approval and an explicit scope are provided.
+Phase 11 is complete at the deployment-readiness checkpoint level but retains outstanding pre-production acceptance evidence and synthetic cleanup requirements.
+
+## Phase 12.1: Automatic PRC curriculum population
+
+The active PRC_LEC v1 blueprint contains the six official subject areas and weights: CLJ 20%, LEA 15%, CDI 20%, FS 15%, Criminology 20%, and CA 10%. The official advisory is verified; detailed competency descriptions remain limited until official documents are independently verified. AMICI methods are not represented as a copied proprietary syllabus.
+
+## Phase 12.2: Digital learning library foundation
+
+Local implementation populated. Additive catalog, lesson, revision, reference, progress, bookmark, and private-note tables are implemented. The Subjects page now exposes official subject cards and routes to a structured lesson reader. All 37 application-defined coverage areas now have modules and lessons in the local migration. The Phase 12.2 dataset remains limited to verified subject weights and must not be represented as a verified detailed PRC competency syllabus until official subtopic sources are available.
+
+Keep live AI disabled. Reading progress is separate from mastery. Complete the outstanding 31 coverage areas, local database verification, browser tests, and Phase 11 release evidence before production migration or deployment.
