@@ -20,7 +20,7 @@ Every private table uses RLS and explicit owner roles. Migration `202612020002_r
 
 ## Phase 7 AI tables
 
-Migration `202612020004_ai_generation.sql` remains unapplied pending migration review.
+Local migration `202612020004_ai_generation.sql` maps to the already-applied Testing record `20261202161137 — phase7_ai_generation_corrected`. The Phase 11 local reconciliation corrected four outer PL/pgSQL function terminators to match the supplied normalized remote fingerprints; this is a local source correction, not an instruction to reapply or push the migration.
 
 
 - `ai_generation_jobs`: owner-linked generation lifecycle and source/configuration fingerprints.
@@ -34,8 +34,6 @@ Migration `202612020004_ai_generation.sql` remains unapplied pending migration r
 - Generation jobs bind a reservation to owner and review session, and provider attempts receive unique IDs.
 
 Authenticated roles have `SELECT` only for owner-readable AI records. Mutations use service-role-only RPCs. Answer-key rows have no authenticated `SELECT`, insert, update, or delete grant.
-
-Migration `202612020004_ai_generation.sql` is proposed and has not been executed remotely.
 
 ## Rules
 

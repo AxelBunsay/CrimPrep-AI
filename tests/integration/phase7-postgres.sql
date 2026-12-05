@@ -56,7 +56,8 @@ select pg_temp.assert_true('question relation trigger exists', exists (select 1 
 select pg_temp.assert_true('quota config has one row', (select count(*) from public.ai_quota_config where id = true) = 1);
 
 select pg_temp.assert_true('status RPC rejects direct ready transitions',
-  pg_get_functiondef(to_regprocedure('public.update_ai_generation_status(uuid,uuid,text,text,text,text)')) like '%p_status = ''ready''%' = false);
+  pg_get_functiondef(to_regprocedure('public.update_ai_generation_status(uuid,uuid,text,text,text,text)'))
+    like '%if p_status = ''ready'' then return false; end if;%');
 
 select pg_temp.assert_true('settlement requires job and reservation matching',
   pg_get_functiondef(to_regprocedure('public.settle_ai_usage(uuid,uuid,uuid,text,text,text,integer,text)')) like '%and job_id = p_job_id%' );
@@ -92,7 +93,8 @@ select pg_temp.assert_true('duplicate active reservation index exists',
   to_regclass('public.ai_usage_active_job_reservation_idx') is not null);
 
 select pg_temp.assert_true('expired undispatched reservations are abandoned only when dispatch is false',
-  pg_get_functiondef(to_regprocedure('public.reserve_ai_quota(uuid,uuid)')) like '%provider_usage%' and pg_get_functiondef(to_regprocedure('public.reserve_ai_quota(uuid,uuid)')) like '%dispatched%';
+  pg_get_functiondef(to_regprocedure('public.reserve_ai_quota(uuid,uuid)')) like '%provider_usage%'
+  and pg_get_functiondef(to_regprocedure('public.reserve_ai_quota(uuid,uuid)')) like '%dispatched%');
 
 select name, passed from phase7_assertions order by name;
 rollback;

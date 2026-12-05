@@ -6,6 +6,8 @@ Phase 8 adds Learning Mode and Exam Mode for ready Custom Review and PRC TOS que
 
 The corrected migration is recorded in the isolated **CrimPrep-AI-Testing** project as `20261203044002 — phase8_assessment_engine_corrected`. Its local counterpart is `supabase/migrations/202612030003_phase8_assessment_engine.sql`; the remote and local version strings differ and must not be treated as an instruction to reapply or push the migration.
 
+The Phase 11 function reconciliation is recorded remotely as `20261203181041 — phase8_function_reconciliation`; its local counterpart is `supabase/migrations/202612040005_phase8_function_reconciliation.sql`. The owner reports the remote application and function verification. The local migration was added to the official sequence but was not executed in this worktree.
+
 - Rollback-only SQL assertions: `tests/integration/phase8-postgres.sql`
 - Gated database/browser tests: `tests/integration/e2e/assessment.spec.ts`
 - The remote assertion and RLS results below were reported by the project owner. They were not rerun as part of this local validation.
@@ -90,22 +92,30 @@ Earlier validation recorded before this final integration run: `npm test` passed
 
 The Testing project records the applied migration as `20261203044002 — phase8_assessment_engine_corrected`; the local migration is `supabase/migrations/202612030003_phase8_assessment_engine.sql`. These version strings are a mapping, not an instruction to reapply or push a migration.
 
-ChatGPT independently verified that all nine remote Phase 8 assessment function body checksums match the previously supplied corrected migration. The corrected migration is therefore considered behaviorally and functionally synchronized for the nine assessment functions.
+An earlier independent check reported that all nine remote Phase 8 assessment function body checksums matched the previously supplied corrected migration. That check was not proof that the current local migration had full body parity. A later Phase 11 comparison reports three local Phase 8 function-body differences; see the reconciliation addendum below and the [Phase 8 reconciliation proposal](./PHASE11_PHASE8_RECONCILIATION_PROPOSAL.md).
 
-The current local migration retains additional validation improvements that are not a requirement to discard:
+The local migration retains additional validation improvements that are not a requirement to discard:
 
 - JSON `null` is normalized to SQL `NULL`.
 - Invalid response shapes and array misuse are rejected.
-- Multiple-response arrays reject blank or overlong items and arrays longer than eight choices.
-- Cleared objective responses upsert a scored row as unanswered rather than retaining stale correctness.
-- Unanswered Learning Mode feedback omits answer-disclosure fields.
+- Multiple-response arrays reject normalized whitespace-only items (including Unicode whitespace), overlong items, and arrays longer than eight choices; empty arrays remain valid for clearing an answer.
+- Cleared objective responses remove the prior score row rather than retaining stale correctness.
+- Unanswered Learning Mode responses return a generic saved result without feedback.
 
-These local checks improve invalid-input handling and preserve the tested database behavior. The stricter array limits may be retained without reapplying or modifying the already-applied Testing database. No migration was reapplied, no `db push` was run, and no production project was accessed.
+These local checks improve invalid-input handling. No migration was reapplied, no `db push` was run, and no production project was accessed.
+
+### Phase 11 local-to-remote reconciliation update
+
+The supplied comparison reports that all 32 application functions exist remotely, 25/32 function bodies match the current local migration set, and seven differ. The temporary read-only reference subsequently supplied the deployed definitions for the three differing Phase 8 functions and owner-reported normalized checksums matching Testing.
+
+The local implementation now follows the deployed normalization order: coalesce null, apply NFKC, collapse whitespace, trim, then lowercase. Response saving converts JSON `null` to SQL `NULL`, retains stricter array item/count/length validation, checks the answer key before persistence, and locks the owner-scoped attempt while enforcing state and deadline. Cleared/unanswered responses remove prior objective scores and return no feedback. Essay evaluation explicitly rejects SQL `NULL` rubric results and evaluator kinds, locks the parent attempt before the evaluation row, validates owner/status, is idempotent, and refreshes summaries within the same transaction.
+
+The local baseline migration and the official incremental migration preserve stricter multiple-response limits, normalized whitespace rejection, and explicit SQL NULL evaluation guards. The owner reports the incremental migration was applied and verified on Testing. No migration was executed or reapplied during this run.
 
 Mixed-assessment weighting remains the existing 1-point objective / 100-point essay schema and is not silently changed. Configurable section weights with a clearly approved normalized objective/essay policy is recorded as a pending improvement.
 
 ### Readiness
 
-**Integration verdict: PASS** — all six gated Phase 8 browser cases passed with AI disabled and synthetic fixture cleanup verified.
+**Current integration verdict: PASS** — all six gated Phase 8 browser cases passed against Testing with AI disabled. The run covered two independent essay evaluations plus a conflicting duplicate, pending and completed overall/subject summary consistency, cross-owner rejection, and idempotent retry behavior. Run-tagged synthetic fixtures were verified absent after cleanup.
 
-**Overall Phase 8 sign-off: PASS for migration parity and integration** — all nine corrected remote assessment function bodies match the verified migration checksums, and the six gated browser tests pass. The local migration retains additional stricter validation improvements. Mixed-assessment point weights remain unchanged: 1 point per objective and 100 per essay. Configurable normalized section weighting remains a proposed future improvement, not an implemented grading change.
+**SQL validation boundary:** repository SQL assertion scripts and migrations were not executed in this run. Testing application of migration `20261203181041` and matching function definitions are owner-reported, not independently re-queried here. Mixed-assessment point weights remain unchanged: 1 point per objective and 100 per essay. Configurable section weighting remains a proposed future improvement, not an implemented grading change.

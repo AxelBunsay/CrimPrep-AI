@@ -55,7 +55,7 @@
 - Exam deadlines are generated and checked using PostgreSQL timestamps. Client timers cannot alter the stored deadline; late saves are rejected and submission is serialized/idempotent.
 - Objective scoring runs server-side. Multiple-response scoring uses exact-set equality, and unanswered items are counted separately.
 - Essay results remain pending until an evaluator writes a completed result. The deterministic evaluator is test-only and explicitly disclaims factual accuracy; live provider evaluation remains disabled until verified and wired through existing quota safeguards.
-- Migration `202612030003_phase8_assessment_engine.sql` is local only. Do not execute it remotely or use automated `db push` before review and deployment preparation.
+- Migration `202612030003_phase8_assessment_engine.sql` maps to the already-applied Testing record `20261203044002 — phase8_assessment_engine_corrected`. The latest supplied local-to-remote comparison reports three Phase 8 function-body differences; preserve local validation and concurrency protections pending review of the [Phase 8 reconciliation proposal](./PHASE11_PHASE8_RECONCILIATION_PROPOSAL.md). Do not reapply or push the migration.
 
 ## Phase 7 controls
 
@@ -65,3 +65,12 @@
 - Protected answer rows have no authenticated `SELECT` grant.
 - PDF and personal-note content is treated as untrusted prompt data and is excluded from raw logs.
 - Live provider calls require manual credentials and privacy/terms verification.
+
+## Phase 10 Testing-project controls
+
+- `ai_quota_config`, `assessment_attempt_answer_keys`, and `generated_question_answers` intentionally have RLS enabled without user policies. Ordinary `anon` and `authenticated` roles have no CRUD table grants or column-level grants; do not add client policies or direct grants to these tables.
+- User-reported Testing evidence confirms the `public.rls_auto_enable()` `EXECUTE` grants were revoked from `PUBLIC`, `anon`, and `authenticated` without altering its event trigger/function behavior. Local migration `202612040004` maps to remote `20261203153738`; automatic RLS activation was verified after application.
+- User-reported Testing evidence confirms private `review-materials` Storage is limited to 20 MiB and PDF MIME types. Local migration `202612040003` maps to remote `20261203153735`. Authenticated API tests in Phase 10 additionally verified valid PDF upload, oversized and non-PDF rejection, cross-owner denial, and run-scoped cleanup. Application extraction independently validates PDF bytes and rejects malformed content regardless of MIME metadata.
+- Application password validation requires at least 10 characters, a lowercase letter, an uppercase letter, a digit, and a symbol. Supabase leaked-password protection requires Pro or higher and is unavailable on the Testing project’s Free Plan. The application does not claim to detect breached passwords; no paid service or plan change is authorized.
+- Source and personal-note text is untrusted. Custom Review and PRC TOS generation use the same deterministic prompt-injection screening and explicit system instructions; these controls are defense-in-depth, not a guarantee against prompt injection. Live providers remain disabled.
+- User-reported latest Security Advisor evidence is 0 errors, 1 warning, and 3 informational findings. The warning is leaked-password protection disabled under the Testing project’s Free Plan; the informational findings reflect the intentional RLS restrictions on protected tables without user-facing policies. Preserve those restrictions.

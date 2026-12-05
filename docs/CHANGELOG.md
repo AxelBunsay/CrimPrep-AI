@@ -58,7 +58,23 @@
 - Added normalized Learning/Exam attempts, immutable question and protected answer snapshots, responses, server deadlines, objective scores, essay-evaluation states, summaries, subject breakdowns, and mistake history.
 - Added authenticated Learning Mode feedback, resumable attempts, timer-driven and manual Exam submission, post-submit results, and deterministic objective scoring with exact-set multiple-response matching.
 - Added provider-independent essay evaluation storage and a deterministic test-only mock; live provider evaluation remains disabled and factual accuracy is not claimed by the mock.
-- Prepared `supabase/migrations/202612030003_phase8_assessment_engine.sql` and rollback-only `tests/integration/phase8-postgres.sql` for review only. No remote migration was run.
+- Recorded `supabase/migrations/202612030003_phase8_assessment_engine.sql` → Testing remote version `20261203044002` based on independent user-supplied verification. The migration was not re-applied during Phase 10 QA.
+
+## Phase 9 - Adaptive Learning and Analytics
+
+- Completed objective learning-event materialization, mastery, adaptive difficulty, Smart Review, spaced repetition, historical analytics, and study planning.
+- Recorded local migration mappings `202612040001` → Testing remote `20261203101720` and `202612040002` → remote `20261203114423`.
+- User-supplied independent verification: 29 behavioral checks, 18 repository SQL assertions, 42/42 RLS-enabled public tables, and four concurrency stress checks passed.
+- Phase 9 Playwright coverage passed in the Phase 10 regression run; Phase 11 has not started.
+
+## Phase 10 - System Testing, Security Hardening, and QA
+
+- Recorded Testing migration mappings `202612040003` → remote `20261203153735` and `202612040004` → remote `20261203153738` based on user-supplied independent verification. No SQL was executed or reapplied in this run.
+- Verified authenticated Storage API handling for valid PDFs, oversized PDFs, non-PDF MIME, malformed PDF content, cross-owner access, and run-scoped cleanup.
+- Added authenticated mobile/tablet/desktop accessibility and overflow checks; fixed unlabeled topic/chapter inputs and responsive form overflow.
+- Final validation: 134/134 unit tests, 25 applicable Phase 7–9 E2E tests, two separately executed deterministic failure/timeout cases, 7/7 public smoke tests, lint, typecheck, production build, and `npm audit` with zero vulnerabilities.
+- Classified the reported Security Advisor results: the single warning is the Free Plan leaked-password setting; three informational findings are the intentional protected-table RLS restrictions. Documented prompt-injection screening as defense-in-depth, not a guarantee of live-model safety.
+- Kept live AI disabled; deterministic mocks only. Migration-history reconciliation, production-like load testing, assistive-technology validation, and live-provider approval remain outstanding.
 
 ## Phase 5 - Dashboard UI Refinement
 

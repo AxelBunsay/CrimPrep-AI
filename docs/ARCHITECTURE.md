@@ -11,7 +11,7 @@ CrimPrep AI uses a modular Next.js full-stack monolith with App Router, server a
 - `src/lib/ai`: provider-independent interfaces and configuration.
 - `src/lib/validation`: Zod schemas.
 - `src/lib/analytics`: deterministic analytics helpers.
-- `supabase/migrations`: future schema migrations.
+- `supabase/migrations`: versioned schema migrations; reconcile local filenames with remote ledger versions before deployment.
 
 ## Phase 5 authentication
 
@@ -41,19 +41,27 @@ Authenticated clients can read only their own attempt data. All attempt creation
 
 Objective scoring is deterministic: text uses NFKC normalization, case folding, trimming, and whitespace collapse; identification accepts exact normalized alternatives; multiple-response uses exact-set equality; unanswered items are counted separately. Essay results support pending/completed states and rubric JSON. The deterministic evaluator is test-only and explicitly does not assess factual accuracy; live provider evaluation remains disabled until verified and wired through the existing quota controls.
 
-The Phase 8 schema is proposed in `supabase/migrations/202612030003_phase8_assessment_engine.sql` with rollback-only assertions in `tests/integration/phase8-postgres.sql`. This migration is local only. Do not execute it remotely or use automated `db push` before review and migration-history preparation.
+The Phase 8 schema is in `supabase/migrations/202612030003_phase8_assessment_engine.sql` with rollback-only assertions in `tests/integration/phase8-postgres.sql`. It maps to Testing remote version `20261203044002` (reported independently by the user). Phase 8's six authenticated Playwright cases passed with owner-owned synthetic fixtures, including in the current QA run. Do not reapply it or use automated `db push`.
 
 ## Phase 9 Adaptive Learning Foundation
 
-The proposed Phase 9 migration reuses Phase 8 objective attempts and scores. It adds owner-isolated learning events, mastery snapshots, difficulty preferences, spaced-repetition schedules, Smart Review recommendations, study plans, and daily plan rows. All mutations remain server-authorized and ordinary authenticated roles receive owner-scoped reads; essay scores and pending/mock evaluations are not included in mastery.
+Phase 9 reuses Phase 8 objective attempts and scores. It adds owner-isolated learning events, mastery snapshots, difficulty preferences, spaced-repetition schedules, Smart Review recommendations, study plans, and daily plan rows. All mutations remain server-authorized and ordinary authenticated roles receive owner-scoped reads; essay scores and pending/mock evaluations are not included in mastery.
 
-Mastery is deterministic and explainable, requires five objective attempts, combines overall and recent accuracy with evidence volume and review history, and reports insufficient evidence rather than invented low mastery. Spaced repetition uses 1/3/7/14/30-day defaults. PRC weights and competency data are never inferred or modified.
+Mastery is deterministic and explainable, requires five objective attempts, combines overall and recent accuracy with evidence volume and review history, and reports insufficient evidence rather than invented low mastery. Spaced repetition uses 1/3/7/14/30-day defaults. PRC weights and competency data are never inferred or modified. The local migrations map to Testing versions `20261203101720` (original) and `20261203114423` (incremental), as reported independently by the user.
 
-The proposed SQL file is `supabase/migrations/202612040001_phase9_adaptive_learning.sql`; rollback-only assertions are in `tests/integration/phase9-postgres.sql`. It has not been executed locally or remotely.
+The original SQL file is `supabase/migrations/202612040001_phase9_adaptive_learning.sql`; incremental work is in `supabase/migrations/202612040002_phase9_incremental_completion.sql`. The repository rollback-only assertions are in `tests/integration/phase9_incremental-postgres.sql`. User-reported Phase 9 verification includes 29 independent behavioral checks, 18 repository SQL checks, 42/42 RLS-enabled public tables, and four concurrent stress cases. The final Phase 7–9 E2E suite passed in this Phase 10 QA run.
 
-## Future essay assessment
+## Phase 10 security and quality
 
-Essay evaluation remains unimplemented. The planned AI-assisted rubric is conceptual accuracy 40%, completeness 30%, critical reasoning 20%, and clarity/organization 10%. Feedback must be formative, source-grounded, and explicitly labeled AI-assisted.
+The Testing project reports local `202612040003_phase10_storage_limits.sql` as remote `20261203153735`, and local `202612040004_phase10_rls_auto_enable_grants.sql` as remote `20261203153738`. Reported remote state is private PDF-only Storage with a 20 MiB limit, revoked direct execution grants on the RLS auto-enable event-trigger function, preserved trigger behavior, and protected answer/quota tables. These remote facts are supplied verification; no database query or SQL re-execution was performed in this QA run.
+
+Application PDF processing validates content, not only the MIME header. Untrusted study material is screened for common prompt-injection patterns before Custom Review and PRC TOS generation. These heuristic controls are defense-in-depth; AI remains disabled until provider terms, privacy, quota, and performance are separately approved.
+
+The deterministic essay evaluator is test-only and explicitly does not assess factual accuracy. Live provider-backed essay evaluation remains future work; any rubric must be formative and source-grounded.
+
+## Migration-history reconciliation
+
+The local/remote mapping is not guaranteed by matching filenames or version strings. Before a fresh database installation or production promotion, compare the read-only migration ledger, normalized schema/RPC definitions, grants, RLS/Storage policies, and triggers; test the ordered local migration chain on a disposable database; and compare the resulting schema. Do not replay already-applied migrations or use automated `db push`. Production deployment requires a separately approved backup/PITR plan and rollout/rollback procedure.
 
 ## Deployment
 

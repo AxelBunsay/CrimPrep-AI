@@ -23,27 +23,39 @@ export function AssessmentLauncher({
   const completedAttempts = attempts.filter((attempt) => attempt.status !== "in_progress");
 
   return (
-    <section className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-5" aria-labelledby="assessment-heading">
+    <section className="mt-6 grid gap-4 rounded-lg border border-border bg-card p-4 sm:p-5" aria-labelledby="assessment-heading">
       <div>
         <h2 id="assessment-heading" className="text-base font-semibold text-primary">Assessment modes</h2>
         <p className="mt-1 text-xs text-secondary">Learning mode reveals feedback after each answer. Exam mode withholds results until submission.</p>
       </div>
-      <div className="flex flex-wrap gap-3">
-        <form action={startAssessmentAttempt}>
-          <input type="hidden" name="reviewSessionId" value={reviewSessionId} />
-          <input type="hidden" name="modeCode" value="learning" />
-          <button type="submit" className="h-10 rounded-md border border-border px-4 text-sm font-semibold text-primary">Start Learning Mode</button>
-        </form>
-        <form action={startAssessmentAttempt} className="flex flex-wrap items-end gap-2">
-          <input type="hidden" name="reviewSessionId" value={reviewSessionId} />
-          <input type="hidden" name="modeCode" value="exam" />
-          <label className="grid gap-1 text-xs text-secondary">Duration
-            <select name="durationMinutes" defaultValue="30" className="h-10 rounded-md border border-border bg-background px-3 text-sm text-primary">
-              {[15, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
-            </select>
-          </label>
-          <button type="submit" className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-primary">Start Exam Mode</button>
-        </form>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="flex min-w-0 flex-col gap-4 rounded-md border border-border bg-background/40 p-4 sm:p-5" aria-labelledby="learning-mode-heading">
+          <div>
+            <h3 id="learning-mode-heading" className="text-sm font-semibold text-primary">Learning Mode</h3>
+            <p className="mt-1 text-sm text-secondary">Practice with feedback after each answer.</p>
+          </div>
+          <form action={startAssessmentAttempt} className="mt-auto">
+            <input type="hidden" name="reviewSessionId" value={reviewSessionId} />
+            <input type="hidden" name="modeCode" value="learning" />
+            <button type="submit" className="flex h-11 w-full items-center justify-center rounded-md border border-border px-5 text-sm font-semibold text-primary">Start Learning Mode</button>
+          </form>
+        </section>
+        <section className="flex min-w-0 flex-col gap-4 rounded-md border border-border bg-background/40 p-4 sm:p-5" aria-labelledby="exam-mode-heading">
+          <div>
+            <h3 id="exam-mode-heading" className="text-sm font-semibold text-primary">Exam Mode</h3>
+            <p className="mt-1 text-sm text-secondary">Complete the assessment without seeing results until submission.</p>
+          </div>
+          <form action={startAssessmentAttempt} className="mt-auto grid gap-3 pt-1">
+            <input type="hidden" name="reviewSessionId" value={reviewSessionId} />
+            <input type="hidden" name="modeCode" value="exam" />
+            <label htmlFor="assessment-duration" className="grid gap-1.5 text-sm text-secondary">Duration
+              <select id="assessment-duration" name="durationMinutes" defaultValue="30" className="h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-primary">
+                {[15, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+              </select>
+            </label>
+            <button type="submit" className="flex h-11 w-full items-center justify-center rounded-md bg-accent px-5 text-sm font-semibold text-primary">Start Exam Mode</button>
+          </form>
+        </section>
       </div>
       {activeAttempts.length ? <div className="border-t border-border pt-3">
         <h3 className="text-sm font-semibold text-primary">Resume an attempt</h3>
