@@ -1,3 +1,4 @@
+import { MockResults } from "@/components/mock-exams/results";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -79,6 +80,7 @@ async function AssessmentResultsContent({ params }: { params: Promise<{ attemptI
 
   return <AppShell fullName={fullName} email={user.email}>
     <div className="mx-auto max-w-6xl px-4 pt-5 text-sm text-secondary">{ratingResult.data ? "A simulated practice rating is available in Learning Analytics." : "A weighted practice rating is not available for this assessment; subject mapping or rating services may be incomplete."}</div>
+    <MockResults attemptId={attempt.id} ownerId={user.id} />
     <AssessmentResults attempt={{ ...attempt, sessionTitle: sessionResult.data?.title ?? "Assessment" }}
       summary={summaryResult.data} questions={questions} subjects={subjectResult.data ?? []} />
   </AppShell>;

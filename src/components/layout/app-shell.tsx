@@ -30,7 +30,7 @@ const navigation = [
   { label: "Learning Analytics", href: "/analytics", icon: BarChart3, enabled: true },
   { label: "Rating Simulator", href: "/rating", icon: Gauge, enabled: true },
   { label: "Practice Quizzes", href: "#", icon: ClipboardCheck, enabled: false },
-  { label: "Mock Exams", href: "#", icon: BarChart3, enabled: false },
+  { label: "Mock Exams", href: "/mock-exams", icon: BarChart3, enabled: true },
   { label: "Flashcards", href: "/flashcards", icon: Flashlight, enabled: true },
   { label: "Mistake Review", href: "/mistakes", icon: BrainCircuit, enabled: true },
   { label: "Account Settings", href: "/settings", icon: Settings, enabled: true },

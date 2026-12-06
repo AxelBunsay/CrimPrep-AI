@@ -150,3 +150,16 @@ Phase 12.6C: a user-authorized disposable reference database replayed all 37 rep
 Phase 12.6D: the user selected 114 distinct lessons for clean installs and preservation of all 126 existing instance-A lessons. A tested additive Smart Notes reconciliation migration and an exact, approval-dependent 23-version ledger adoption plan are documented in `docs/PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md`. The disposable reference was removed; no correction or history repair was executed on instance A. Legacy duplicate mapping rows and version differences remain preserved, and prior release blockers remain open.
 
 Phase 12.6D approved execution stopped before any instance-A change: encrypted DB and Storage archives were created outside Git, but isolated PostgreSQL restoration failed while creating the `ensure_rls` event trigger because of a superuser/function-owner restriction. The temporary restore database was removed, services resumed, and the 14-entry ledger and 126/608 inventory remained unchanged. The archives were decrypted successfully but have not passed restore verification. See `docs/PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md`; do not execute repair or corrective SQL until a revised restore procedure succeeds.
+
+
+## Phase 12.6D final reconciliation (supersedes the earlier stopped attempt)
+
+The approved isolated restore retry passed database, Storage and security equivalence verification, then completed the historical adoption and additive correction. The Phase 12.7 baseline contains all 38 reconciled migration versions. The earlier stopped-at-restore notes above are retained as execution history; see `PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md` for final evidence.
+
+## Phase 12.7: Comprehensive Mock Board Examination
+
+Implemented on the existing assessment and weighted-rating engines: unique source-backed question selection, deterministic weighted allocation, immutable configuration and policy provenance, comprehensive/subject/custom setup, shortage reporting, save/resume/navigation/flags, server-enforced deadlines, results and mistake groups, comparable history and recurrence observations. Instance A retains 126 lessons and 608 knowledge-check mappings; no seed records were deleted.
+
+The eligible bank contains 31 unique objective questions after source/revision checks and duplicate exclusion. The user approved the largest supported custom comprehensive exam for acceptance: 21 questions allocated 5/4/4/3/3/2. The 60/120/180 practice presets remain visible but unavailable, with per-subject shortages. Reviewed question-bank expansion is required before preset acceptance. No official examination lengths, difficulty judgments, or licensure predictions are claimed.
+
+Three additive migrations bring the synchronized local ledger to 41 versions. Full implementation, security controls, authenticated evidence, remaining limitations and final regression results are recorded in `PHASE12_7_COMPREHENSIVE_MOCK_BOARD_EXAMINATION.md`. Prior academic/regulatory, external-AI and production-release blockers remain open; Phases 12.8 and 12.9 have not begun.

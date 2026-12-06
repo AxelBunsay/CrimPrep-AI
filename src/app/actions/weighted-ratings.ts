@@ -79,9 +79,11 @@ export async function createAssessmentRatingSnapshot(attemptId: string): Promise
   const trusted = createTrustedServerClient();
   if (!trusted) return { error: "Trusted rating operations are unavailable." };
 
+  const { data: mockExam } = await trusted.from("mock_examinations").select("policy_id").eq("attempt_id",parsed.data).eq("owner_id",ctx.user.id).maybeSingle();
+  const policyQuery = trusted.from("rating_policies").select("id,policy_code,version,overall_benchmark,subject_minimum,deferred_retake_minimum,status");
   const [{ data: attempt }, { data: policy }] = await Promise.all([
     trusted.from("assessment_attempts").select("id,status").eq("id",parsed.data).eq("owner_id",ctx.user.id).maybeSingle(),
-    trusted.from("rating_policies").select("id,policy_code,version,overall_benchmark,subject_minimum,deferred_retake_minimum,status").eq("status","active").maybeSingle(),
+    mockExam ? policyQuery.eq("id",mockExam.policy_id).maybeSingle() : policyQuery.eq("status","active").maybeSingle(),
 
   ]);
   if (!attempt || !["submitted","expired"].includes(attempt.status)) return { error: "The attempt must be finalized before rating." };
