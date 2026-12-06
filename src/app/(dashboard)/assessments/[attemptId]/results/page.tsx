@@ -23,7 +23,7 @@ async function AssessmentResultsContent({ params }: { params: Promise<{ attemptI
   if (!attempt) redirect("/review?assessment_error=unavailable");
   if (attempt.status === "in_progress") redirect(`/assessments/${attempt.id}`);
 
-  const [summaryResult, questionResult, responseResult, scoreResult, essayResult, subjectResult, mistakeResult, profileResult, sessionResult] = await Promise.all([
+  const [summaryResult, questionResult, responseResult, scoreResult, essayResult, subjectResult, mistakeResult, profileResult, sessionResult, ratingResult] = await Promise.all([
     supabase.from("assessment_summaries").select("*").eq("attempt_id", attempt.id).eq("owner_id", user.id).maybeSingle(),
     supabase.from("assessment_attempt_questions").select("id,question_order,question_type,question_payload,subject_label,possible_points")
       .eq("attempt_id", attempt.id).eq("owner_id", user.id).order("question_order"),
@@ -40,6 +40,7 @@ async function AssessmentResultsContent({ params }: { params: Promise<{ attemptI
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     supabase.from("review_sessions").select("title,review_mode,exam_blueprint_id")
       .eq("id", attempt.review_session_id).eq("owner_id", user.id).maybeSingle(),
+    supabase.from("assessment_rating_snapshots").select("id,complete,overall_rating").eq("attempt_id", attempt.id).eq("owner_id", user.id).limit(1).maybeSingle(),
   ]);
   const responseMap = new Map((responseResult.data ?? []).map((row) => [row.attempt_question_id, row]));
   const scoreMap = new Map((scoreResult.data ?? []).map((row) => [row.attempt_question_id, row]));
@@ -77,6 +78,7 @@ async function AssessmentResultsContent({ params }: { params: Promise<{ attemptI
   const fullName = profileResult.data?.full_name || user.user_metadata.full_name || user.email?.split("@")[0] || "Reviewer";
 
   return <AppShell fullName={fullName} email={user.email}>
+    <div className="mx-auto max-w-6xl px-4 pt-5 text-sm text-secondary">{ratingResult.data ? "A simulated practice rating is available in Learning Analytics." : "A weighted practice rating is not available for this assessment; subject mapping or rating services may be incomplete."}</div>
     <AssessmentResults attempt={{ ...attempt, sessionTitle: sessionResult.data?.title ?? "Assessment" }}
       summary={summaryResult.data} questions={questions} subjects={subjectResult.data ?? []} />
   </AppShell>;

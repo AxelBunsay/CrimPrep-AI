@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createDailyStudyPlan, estimateMastery } from "@/lib/analytics/phase9";
 import { CompleteStudyPlanDayForm, DifficultyOverrideForm, RepetitionCompletionForm, ReschedulePlanDayForm, StudyPlanForm } from "@/components/analytics/study-plan-form";
 import { AnalyticsCharts } from "@/components/analytics/analytics-charts";
+import { RatingHistory } from "@/components/rating/rating-history";
 
 export default function AnalyticsPage() {
   return (
@@ -25,7 +26,7 @@ async function AnalyticsContent() {
   const supabase = await createClient();
   if (!supabase) redirect("/login?auth_error=configuration");
 
-  const [{ data: profile }, { data: scores }, { data: attempts }, { data: responses }, { data: reviews }, { data: plan }, { data: subjectSummaryRows }, { data: learningEvents }, { data: difficulty }, { data: smartReviews }, { data: planDays }, { data: ownedSubjects }, { data: bloomEvidence }, { data: bloomLevels }] = await Promise.all([
+  const [{ data: profile }, { data: scores }, { data: attempts }, { data: responses }, { data: reviews }, { data: plan }, { data: subjectSummaryRows }, { data: learningEvents }, { data: difficulty }, { data: smartReviews }, { data: planDays }, { data: ownedSubjects }, { data: bloomEvidence }, { data: bloomLevels }, { data: ratingSnapshots }, { data: ratingPolicies }] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     supabase.from("assessment_objective_scores").select("answered,is_correct,earned_points,attempt_question_id").eq("owner_id", user.id),
     supabase.from("assessment_attempts").select("id,status,mode_code,started_at").eq("owner_id", user.id).order("started_at", { ascending: false }),
@@ -40,6 +41,8 @@ async function AnalyticsContent() {
     supabase.from("subjects").select("id,name").eq("owner_id", user.id).eq("archived", false).order("name"),
     supabase.from("bloom_attempt_evidence").select("bloom_level_id,attempted,answered,correct,source_mapping_status").eq("owner_id", user.id),
     supabase.from("bloom_cognitive_levels").select("id,level_code,level_name,level_order").order("level_order"),
+    supabase.from("assessment_rating_snapshots").select("id,policy_id,calculated_at,overall_rating,status,complete,subject_evidence").eq("owner_id", user.id).order("calculated_at", {ascending:false}).limit(20),
+    supabase.from("rating_policies").select("id,policy_code,version,overall_benchmark,subject_minimum"),
   ]);
 
   const summariesBySubject = new Map<string, {
@@ -159,7 +162,9 @@ async function AnalyticsContent() {
             <p className="mt-2 text-sm text-secondary">Objective practice evidence only. Essay, pending, and mock essay scores are excluded from mastery.</p>
           </header>
 
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Learning summary">
+          <RatingHistory snapshots={ratingSnapshots ?? []} policies={ratingPolicies ?? []} />
+
+          <section className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Learning summary">
             <Metric icon={Target} label="Objective accuracy" value={accuracy === null ? "Insufficient data" : `${accuracy}%`} detail={attempted ? `${correct} correct of ${attempted} answered` : "No objective answers"} />
             <Metric icon={ClipboardCheck} label="Completed assessments" value={String(completedAttempts.length)} detail="Submitted or expired attempts" />
             <Metric icon={Gauge} label="Mastery" value={mastery.status === "insufficient" ? "Insufficient evidence" : `${mastery.score}% — ${mastery.status}`} detail={mastery.explanation} />

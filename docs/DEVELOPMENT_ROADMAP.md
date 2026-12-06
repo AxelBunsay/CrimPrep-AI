@@ -136,3 +136,17 @@ Phase 12.5A targeted closure:
 - Public auth browser suite passed 6/6 in isolation.
 - Synthetic acceptance accounts and flashcard data were cleaned.
 - Remaining: historical retry end-to-end result verification, uploaded-material/live-AI mixed generation, and full review-strategy distribution/shortage evidence.
+
+## Phase 12.6: Weighted examination rating recovery (incomplete)
+
+Recovery is in progress and remains **NO-GO**. The implementation, regulatory sources, confirmed defects, local migration-history mismatch, and outstanding verification are recorded in `docs/PHASE12_6_WEIGHTED_EXAMINATION_RATINGS.md`. Earlier release blockers remain open.
+
+Phase 12.6A continuation: local policy/snapshot guards and rating-history UI have been added. Instance A's unrecorded Phase 12 migration history remains unreconciled and requires per-statement evidence plus explicit approval before repair. See the Phase 12.6 document for the matrix, test results, and outstanding blockers. Earlier release blockers remain open.
+
+Phase 12.6B local acceptance: the normal server passed complete six-subject, pending-essay, concurrent snapshot and rollback-only policy-revision checks. Migration reconciliation remains blocked: Phase 12.2E has an identified missing processing-job column, and the remaining unrecorded migrations require full equivalence review and approval before any history repair. Details and the proposed additive SQL are in the Phase 12.6 report. Prior release blockers remain open.
+
+Phase 12.6C: a user-authorized disposable reference database replayed all 37 repository migrations and was removed after comparison. Instance A retains an unrecorded Phase 12 migration history, one missing Smart Notes column, additional Smart Notes schema, and curriculum/revision/mapping differences. No instance-A correction or history repair was performed. See `docs/PHASE12_6C_DATABASE_RECONCILIATION.md` for the matrix, evidence and conditional plan; the checkpoint remains NO-GO and earlier blockers remain open.
+
+Phase 12.6D: the user selected 114 distinct lessons for clean installs and preservation of all 126 existing instance-A lessons. A tested additive Smart Notes reconciliation migration and an exact, approval-dependent 23-version ledger adoption plan are documented in `docs/PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md`. The disposable reference was removed; no correction or history repair was executed on instance A. Legacy duplicate mapping rows and version differences remain preserved, and prior release blockers remain open.
+
+Phase 12.6D approved execution stopped before any instance-A change: encrypted DB and Storage archives were created outside Git, but isolated PostgreSQL restoration failed while creating the `ensure_rls` event trigger because of a superuser/function-owner restriction. The temporary restore database was removed, services resumed, and the 14-entry ledger and 126/608 inventory remained unchanged. The archives were decrypted successfully but have not passed restore verification. See `docs/PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md`; do not execute repair or corrective SQL until a revised restore procedure succeeds.
