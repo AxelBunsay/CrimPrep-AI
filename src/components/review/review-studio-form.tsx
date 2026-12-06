@@ -11,7 +11,7 @@ const objectiveTypes = [
   ["multiple_response", "Multiple response"], ["conceptual", "Conceptual"], ["situational", "Situational"],
 ] as const;
 
-export function ReviewStudioForm({ subjects, materials, sections, topics, tosOverview, builtInLessons, builtInAreas, builtInModules, approvedSmartNotes }: {
+export function ReviewStudioForm({ subjects, materials, sections, topics, tosOverview, builtInLessons, builtInAreas, builtInModules, approvedSmartNotes, bloomLevels }: {
   subjects: Array<{ id: string; name: string }>;
   materials: Array<{ id: string; title: string }>;
   sections: Array<{ id: string; title: string; material_id: string }>;
@@ -21,6 +21,7 @@ export function ReviewStudioForm({ subjects, materials, sections, topics, tosOve
   builtInAreas: Array<{ id: string; title: string; subjectId: string }>;
   builtInModules: Array<{ id: string; title: string; coverageAreaId: string }>;
   approvedSmartNotes: Array<{ id: string; title: string }>;
+  bloomLevels: Array<{ id: string; code: string; name: string }>;
 }) {
   const [state, action, pending] = useActionState(saveReviewDraft, undefined as WorkspaceActionState);
   const [generateState, generateAction, generatePending] = useActionState(generateReview, undefined as WorkspaceActionState);
@@ -31,6 +32,7 @@ export function ReviewStudioForm({ subjects, materials, sections, topics, tosOve
   const [essayCount, setEssayCount] = useState(2);
   const [timed, setTimed] = useState(false);
   const [reviewMode, setReviewMode] = useState<"custom" | "prc_tos">("custom");
+  const [selectedBloomIds, setSelectedBloomIds] = useState<string[]>([]);
   const isPending = reviewMode === "custom" ? pending || generatePending : tosDraftPending || tosGeneratePending;
   const statusMessage = reviewMode === "custom"
     ? generateState?.error || state?.error
@@ -54,6 +56,15 @@ export function ReviewStudioForm({ subjects, materials, sections, topics, tosOve
       {reviewMode === "prc_tos" && tosOverview ? <TosReviewFields overview={tosOverview} format={format} objectiveCount={objectiveCount} essayCount={essayCount} /> : null}
 
       <section className="rounded-lg border border-border bg-card p-5"><div className="grid gap-4"><div><label htmlFor="title" className="mb-2 block text-sm font-medium text-primary">Session title</label><input id="title" name="title" required maxLength={120} placeholder="Board review - December" className="h-11 w-full rounded-md border border-border bg-background/60 px-3 text-primary" /></div><input type="hidden" name="format" value={format} /><fieldset><legend className="mb-3 text-sm font-medium text-primary">Review format</legend><div className="grid gap-3 sm:grid-cols-3">{([["quiz", "Quiz only", "Objective practice"], ["essay", "Essay only", "Concept and argument prompts"], ["mixed", "Quiz + essay", "Balanced review"]] as const).map(([value, label, detail]) => <label key={value} className={`cursor-pointer rounded-lg border p-4 ${format === value ? "border-highlight bg-violet-500/10" : "border-border bg-background/40"}`}><input type="radio" name="formatCard" value={value} checked={format === value} onChange={() => setFormat(value)} className="sr-only" /><span className="block text-sm font-semibold text-primary">{label}</span><span className="mt-1 block text-xs text-secondary">{detail}</span></label>)}</div></fieldset></div></section>
+
+      {format !== "essay" ? <section className="rounded-lg border border-border bg-card p-5">
+        <h2 className="text-base font-semibold text-primary">Bloom cognitive-level filter</h2>
+        <p className="mt-1 text-xs text-secondary">Optional. Cognitive level is independent of difficulty and format. Unmapped questions remain unclassified rather than being forced into a category.</p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {bloomLevels.map((level) => <label key={level.id} className={`flex min-h-11 items-center gap-3 rounded-md border px-3 text-sm ${selectedBloomIds.includes(level.id) ? "border-accent/70 bg-accent/10 text-primary" : "border-border text-secondary"}`}><input type="checkbox" name="bloomLevelId" value={level.id} checked={selectedBloomIds.includes(level.id)} onChange={(event) => setSelectedBloomIds((current) => event.target.checked ? [...current, level.id] : current.filter((id) => id !== level.id))} className="accent-violet-500" />{level.name}</label>)}
+        </div>
+        <p className="mt-3 text-xs text-secondary">{selectedBloomIds.length ? `Requested cognitive levels: ${selectedBloomIds.length}. Available-question preview is source-dependent.` : "No cognitive-level filter selected. Existing source allocation remains unchanged."}</p>
+      </section> : null}
 
       {format !== "essay" ? <section className="rounded-lg border border-border bg-card p-5"><h2 className="text-base font-semibold text-primary">Objective preferences</h2><div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{objectiveTypes.map(([value, label]) => <label key={value} className="flex h-11 items-center gap-3 rounded-md border border-border px-3 text-sm text-primary"><input type="checkbox" name="objectiveType" value={value} className="accent-violet-500" />{label}</label>)}</div><div className="mt-4 max-w-xs"><label htmlFor="objectiveCount" className="mb-2 block text-sm font-medium text-primary">Objective question count</label><input id="objectiveCount" name="objectiveCount" type="number" min="0" max="200" value={objectiveCount} onChange={(event) => setObjectiveCount(Number(event.target.value))} className="h-11 w-full rounded-md border border-border bg-background/60 px-3 text-primary" /></div></section> : null}
 

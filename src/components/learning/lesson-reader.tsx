@@ -10,7 +10,7 @@ import { practiceLesson, saveLessonNote, toggleLessonBookmark, updateLessonProgr
  type KnowledgeCheck = { type: string; prompt: string; options?: string[]; answer: string; explanation: string };
  type Reference = { reference_code: string; title: string; source_url: string | null; citation_label: string };
 
-export function LessonReader({ lesson, references, subjectCode, coverageSlug, previousHref, nextHref, initiallyBookmarked, initialNote }: {
+export function LessonReader({ lesson, references, subjectCode, coverageSlug, previousHref, nextHref, initiallyBookmarked, initialNote, objectiveCognitiveMappings = [], knowledgeCheckMappings = [], pqfMappings = [] }: {
   lesson: {
     id: string;
     title: string;
@@ -30,6 +30,9 @@ export function LessonReader({ lesson, references, subjectCode, coverageSlug, pr
   nextHref?: string;
   initiallyBookmarked: boolean;
   initialNote: string;
+  objectiveCognitiveMappings?: Array<{ objectiveIndex: number; objectiveText: string; status: string; levelCode: string | null; levelName: string | null; rationale: string }>;
+  knowledgeCheckMappings?: Array<{ checkIndex: number; prompt: string; questionType: string; status: string; levelCode: string | null; levelName: string | null; rationale: string }>;
+  pqfMappings?: Array<{ domainCode: string; domainName: string; pqfLevel: number; status: string; evidenceBasis: string; verificationStatus: string }>;
 }) {
   const [textSize, setTextSize] = useState("base");
   const [search, setSearch] = useState("");
@@ -89,6 +92,13 @@ export function LessonReader({ lesson, references, subjectCode, coverageSlug, pr
 
           <section className="mt-8" aria-labelledby="objectives-heading"><h2 id="objectives-heading" className="text-xl font-semibold text-primary">Learning objectives</h2><ul className="mt-3 grid gap-2">{objectives.map((objective) => <li key={objective} className="flex gap-2 text-sm leading-6 text-secondary"><Check className="mt-1 shrink-0 text-success" size={14} />{objective}</li>)}</ul></section>
 
+          <section className="mt-6 rounded-lg border border-border bg-background/30 p-4" aria-labelledby="cognitive-objective-heading">
+            <h2 id="cognitive-objective-heading" className="text-sm font-semibold text-primary">Cognitive and PQF alignment</h2>
+            <p className="mt-1 text-xs text-secondary">Deterministic classifications are suggestions, not academic verification or a PQF qualification.</p>
+            {objectiveCognitiveMappings.length ? <ul className="mt-3 grid gap-2">{objectiveCognitiveMappings.map((mapping) => <li key={mapping.objectiveIndex} className="rounded-md border border-border/70 px-3 py-2"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-primary">{mapping.objectiveText}</span><span className="text-[11px] text-highlight">{mapping.levelName ?? "Unclassified"} · {mapping.status.replaceAll("_", " ")}</span></div></li>)}</ul> : <p className="mt-3 text-xs text-secondary">No objective classification is available yet.</p>}
+            {pqfMappings.length ? <div className="mt-3 flex flex-wrap gap-2">{pqfMappings.map((mapping) => <span key={mapping.domainCode} className="rounded-md border border-border px-2 py-1 text-[10px] text-secondary">PQF Level {mapping.pqfLevel} · {mapping.domainName} · {mapping.verificationStatus}</span>)}</div> : null}
+          </section>
+
           <div className={`mt-8 ${textSize === "sm" ? "text-[13px]" : textSize === "lg" ? "text-[18px]" : "text-[15px]"}`}>
             {sections.map((section) => (
               <section key={section.heading} className="mt-8 scroll-mt-24"><h2 className="text-xl font-semibold text-primary">{section.heading}</h2><p className="mt-3 leading-7 text-secondary">{section.body}</p></section>
@@ -100,7 +110,10 @@ export function LessonReader({ lesson, references, subjectCode, coverageSlug, pr
 
             <section className="mt-8"><h2 className="text-xl font-semibold text-primary">Lesson summary</h2><p className="mt-3 leading-7 text-secondary">{lesson.summary}</p></section>
 
-            <section className="mt-8"><h2 className="text-xl font-semibold text-primary">Knowledge checks</h2><div className="mt-3 grid gap-3">{checks.map((check) => <details key={check.prompt} className="rounded-md border border-border bg-background/30 p-4"><summary className="cursor-pointer font-medium text-primary">{check.prompt}</summary>{check.options ? <ul className="mt-3 list-disc pl-5 text-sm text-secondary">{check.options.map((option) => <li key={option}>{option}</li>)}</ul> : null}<p className="mt-3 text-sm text-secondary"><strong className="text-primary">Answer:</strong> {check.answer}. {check.explanation}</p></details>)}</div></section>
+            <section className="mt-8"><h2 className="text-xl font-semibold text-primary">Knowledge checks</h2><div className="mt-3 grid gap-3">{checks.map((check, index) => {
+              const mapping = knowledgeCheckMappings.find((item) => item.checkIndex === index + 1);
+              return <details key={check.prompt} className="rounded-md border border-border bg-background/30 p-4"><summary className="cursor-pointer font-medium text-primary">{check.prompt}</summary>{mapping ? <p className="mt-2 text-[11px] text-highlight">{mapping.levelName ?? "Unclassified"} · {mapping.status.replaceAll("_", " ")}</p> : null}{check.options ? <ul className="mt-3 list-disc pl-5 text-sm text-secondary">{check.options.map((option) => <li key={option}>{option}</li>)}</ul> : null}<p className="mt-3 text-sm text-secondary"><strong className="text-primary">Answer:</strong> {check.answer}. {check.explanation}</p></details>;
+            })}</div></section>
 
             <section className="mt-8"><h2 className="text-xl font-semibold text-primary">References</h2><ul className="mt-3 grid gap-2">{references.map((reference) => <li key={reference.reference_code} className="text-sm text-secondary"><span className="font-medium text-primary">{reference.citation_label}</span>{reference.source_url ? <> - <a href={reference.source_url} target="_blank" rel="noreferrer" className="text-highlight underline underline-offset-2">{reference.title}</a></> : null}</li>)}</ul><p className="mt-3 text-xs text-secondary">Source version {lesson.source_version}. Verify amendments and current official texts before citation.</p></section>
           </div>

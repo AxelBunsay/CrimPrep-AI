@@ -101,6 +101,20 @@ Authenticated PRC Coverage/Review Studio competency selection passed. A lesson-p
 
 Remaining gates: exact publication/effective-date confirmation for Resolution 06, subtopic-level practice-outcome reconciliation, real competency test allocation evidence, external-AI verification, and Phase 11/production release reconciliation. Live external AI remains disabled.
 
+## Phase 12.4: Bloom and PQF integration
+
+Implemented locally with 6 Bloom levels, 3 PQF domain records, 504 objective mappings, 608 knowledge-check mappings, 222 suggested competency-PQF mappings, Review Studio cognitive filters, assessment snapshot fields, and owner-scoped cognitive evidence.
+
+The classifications are deterministic suggestions, not verified academic judgments. PQF Level 6 detailed descriptors remain pending an accessible official primary table. Live AI remains disabled.
+
+## Phase 12.4A: PQF regulatory reconciliation
+
+The RA 10968 baseline domain summaries remain separate from 2026 revision-pending records. PRC and TESDA 2026 announcements confirm revised PQF Levels 6 to 8 and Level Alignment Matrix work, but do not publish complete descriptor text or a governing resolution/effective-date instrument. PSA Level 6 content was inaccessible. Existing 504 objective mappings, 608 knowledge-check mappings, 222 suggested competency-PQF mappings, 16 unclassified objectives, and assessment evidence remain unchanged.
+
+## Phase 12.4A: PQF regulatory reconciliation
+
+The RA 10968 baseline is retained separately from 2026 revision-pending records. PRC and TESDA 2026 announcements confirm revised Levels 6 to 8 and Level Alignment Matrix work, but neither supplied source publishes complete governing resolution text or exact Level 6 descriptors. Existing 504 objective mappings, 608 knowledge-check mappings, 222 suggested competency-PQF mappings, and assessment snapshots remain unchanged.
+
 ## Phase 12.3A: Official regulatory source reconciliation
 
 Official primary documents linked from the PRC Criminology professional page were downloaded and text-extracted. Resolution 02 s. 2024, Resolution 06 s. 2025, Resolution 07 s. 2025, and six subject TOS annexes are now source-recorded. Instance A contains 37 verified official top-level competencies, 37 application-defined competencies, 126 official and 126 application lesson mappings, and 112 verified competency-source links.

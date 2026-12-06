@@ -372,6 +372,8 @@ export async function generateReview(_state: WorkspaceActionState, formData: For
     essay_count: parsed.data.essayCount, difficulty: parsed.data.difficulty, timed: parsed.data.timed,
     time_limit_minutes: parsed.data.timeLimitMinutes || null, language: parsed.data.language,
     personal_notes: parsed.data.personalNotes || null, coverage_summary: coverageParts.join(" • "),
+    bloom_level_ids: parsed.data.bloomLevelIds ?? [],
+    bloom_filter_snapshot: { selectedLevelIds: parsed.data.bloomLevelIds ?? [], status: (parsed.data.bloomLevelIds?.length ?? 0) ? "filtered" : "not_filtered" },
   }).select("id").single();
   if (sessionError || !session) return { error: "Could not create the review session." };
 
@@ -545,6 +547,8 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
     essay_count: parsed.data.essayCount, difficulty: parsed.data.difficulty, timed: parsed.data.timed,
     time_limit_minutes: parsed.data.timeLimitMinutes || null, language: parsed.data.language,
     personal_notes: parsed.data.personalNotes || null, coverage_summary: coverageParts.join(" • "),
+    bloom_level_ids: parsed.data.bloomLevelIds ?? [],
+    bloom_filter_snapshot: { selectedLevelIds: parsed.data.bloomLevelIds ?? [], status: (parsed.data.bloomLevelIds?.length ?? 0) ? "filtered" : "not_filtered" },
   }).select("id").single();
   if (error || !session) return { error: "Could not save the review draft." };
 

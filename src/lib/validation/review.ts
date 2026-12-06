@@ -54,6 +54,7 @@ export const reviewSchema = z.object({
   builtInCoverageIds: z.array(z.string().uuid()).optional(),
   builtInModuleIds: z.array(z.string().uuid()).optional(),
   smartNoteIds: z.array(z.string().uuid()).optional(),
+  bloomLevelIds: z.array(z.string().uuid()).optional(),
   pdfPageStart: z.coerce.number().int().min(1).optional(),
   pdfPageEnd: z.coerce.number().int().min(1).optional(),
 }).superRefine((value, ctx) => {
@@ -99,6 +100,7 @@ export function parseReviewFormData(formData: FormData) {
     builtInCoverageIds: formData.getAll("builtInCoverageId").map(String).filter(Boolean),
     builtInModuleIds: formData.getAll("builtInModuleId").map(String).filter(Boolean),
     smartNoteIds: formData.getAll("smartNoteId").map(String).filter(Boolean),
+    bloomLevelIds: formData.getAll("bloomLevelId").map(String).filter(Boolean),
     pdfPageStart: formData.get("pdfPageStart") || undefined,
     pdfPageEnd: formData.get("pdfPageEnd") || undefined,
   });

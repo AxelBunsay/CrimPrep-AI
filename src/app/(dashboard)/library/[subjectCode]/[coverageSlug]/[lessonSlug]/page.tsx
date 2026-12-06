@@ -31,10 +31,13 @@ async function LessonContent({ params }: { params: Promise<{ subjectCode: string
   if (lessonIndex < 0) redirect(`/library/${route.subjectCode}/${route.coverageSlug}`);
   const lesson = lessons[lessonIndex];
 
-  const [referenceResult, bookmarkResult, noteResult] = await Promise.all([
+  const [referenceResult, bookmarkResult, noteResult, objectiveMappings, knowledgeMappings, pqfMappings] = await Promise.all([
     supabase.from("lesson_references").select("citation_label,academic_references(reference_code,title,source_url)").eq("lesson_id", lesson.id),
     supabase.from("user_lesson_bookmarks").select("lesson_id").eq("owner_id", user.id).eq("lesson_id", lesson.id).maybeSingle(),
     supabase.from("user_lesson_notes").select("note_text").eq("owner_id", user.id).eq("lesson_id", lesson.id).maybeSingle(),
+    supabase.from("lesson_cognitive_mappings").select("objective_index,objective_text,classification_status,rationale,cognitive_level_id,bloom_cognitive_levels(level_code,level_name)").eq("lesson_id", lesson.id).order("objective_index"),
+    supabase.from("lesson_knowledge_check_mappings").select("check_index,prompt,question_type,classification_status,rationale,cognitive_level_id,bloom_cognitive_levels(level_code,level_name)").eq("lesson_id", lesson.id).order("check_index"),
+    supabase.from("competency_pqf_mappings").select("mapping_status,evidence_basis,pqf_domains(domain_code,domain_name,pqf_level,verification_status)").in("competency_id", (await supabase.from("exam_competencies").select("id").eq("coverage_area_id", area.id)).data?.map((row) => row.id) ?? []),
   ]);
   const references = (referenceResult.data ?? []).flatMap((row) => {
     const reference = row.academic_references as unknown as { reference_code: string; title: string; source_url: string | null } | null;
@@ -55,6 +58,18 @@ async function LessonContent({ params }: { params: Promise<{ subjectCode: string
         nextHref={next ? `/library/${route.subjectCode}/${route.coverageSlug}/${next.slug}` : undefined}
         initiallyBookmarked={Boolean(bookmarkResult.data)}
         initialNote={noteResult.data?.note_text ?? ""}
+        objectiveCognitiveMappings={(objectiveMappings.data ?? []).map((row) => {
+          const level = row.bloom_cognitive_levels as unknown as { level_code: string; level_name: string } | null;
+          return { objectiveIndex: row.objective_index as number, objectiveText: row.objective_text as string, status: row.classification_status as string, levelCode: level?.level_code ?? null, levelName: level?.level_name ?? null, rationale: row.rationale as string };
+        })}
+        knowledgeCheckMappings={(knowledgeMappings.data ?? []).map((row) => {
+          const level = row.bloom_cognitive_levels as unknown as { level_code: string; level_name: string } | null;
+          return { checkIndex: row.check_index as number, prompt: row.prompt as string, questionType: row.question_type as string, status: row.classification_status as string, levelCode: level?.level_code ?? null, levelName: level?.level_name ?? null, rationale: row.rationale as string };
+        })}
+        pqfMappings={(pqfMappings.data ?? []).flatMap((row) => {
+          const domain = row.pqf_domains as unknown as { domain_code: string; domain_name: string; pqf_level: number; verification_status: string } | null;
+          return domain ? [{ domainCode: domain.domain_code, domainName: domain.domain_name, pqfLevel: domain.pqf_level, status: row.mapping_status as string, evidenceBasis: row.evidence_basis as string, verificationStatus: domain.verification_status }] : [];
+        })}
       />
     </AppShell>
   );
