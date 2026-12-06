@@ -15,6 +15,7 @@ export function FlashcardWorkspace({ decks,cards,lessons=[],approvedNotes=[] }: 
   const [index,setIndex]=useState(0);
   const [query,setQuery]=useState("");
   const [message,setMessage]=useState("");
+  const [creatingDeck,setCreatingDeck]=useState(false);
   const [editing,setEditing]=useState(false);
   const [editFront,setEditFront]=useState("");
   const [editBack,setEditBack]=useState("");
@@ -22,9 +23,14 @@ export function FlashcardWorkspace({ decks,cards,lessons=[],approvedNotes=[] }: 
   const current=deckCards[index] ?? deckCards[0];
 
   async function makeDeck() {
-    const result=await createFlashcardDeck(deckTitle);
-    setMessage(result.error ?? result.success ?? "");
-    if(result.deckId) setSelectedDeckId(result.deckId);
+    if(creatingDeck)return;
+    setCreatingDeck(true);
+    try {
+      const result=await createFlashcardDeck(deckTitle);
+      setMessage(result.error ?? result.success ?? "");
+      if(result.deckId) setSelectedDeckId(result.deckId);
+    } catch {setMessage("Could not create the deck. Please try again.");}
+    finally {setCreatingDeck(false);}
   }
   async function makeCard() {
     if(!selectedDeckId) return setMessage("Create or select a deck.");
@@ -38,7 +44,7 @@ export function FlashcardWorkspace({ decks,cards,lessons=[],approvedNotes=[] }: 
       <aside className="rounded-lg border border-border bg-card p-4">
         <label htmlFor="deck-title" className="text-sm font-semibold text-primary">New deck</label>
         <input id="deck-title" value={deckTitle} onChange={(event)=>setDeckTitle(event.target.value)} maxLength={160} className="mt-2 h-10 w-full rounded-md border border-border bg-background/60 px-3 text-sm text-primary" />
-        <button type="button" onClick={()=>void makeDeck()} className="mt-2 h-10 w-full rounded-md bg-accent text-xs font-semibold text-primary">Create deck</button>
+        <button type="button" disabled={creatingDeck} onClick={()=>void makeDeck()} className="mt-2 h-10 w-full rounded-md bg-accent text-xs font-semibold text-primary disabled:opacity-50">{creatingDeck?"Creating deck...":"Create deck"}</button>
         <h2 className="mt-5 text-sm font-semibold text-primary">Create from source</h2>
         <label className="mt-2 block text-[11px] text-secondary">Lesson<select id="lesson-source" className="mt-1 h-9 w-full rounded-md border border-border bg-background/60 px-2 text-xs text-primary"><option value="">Select lesson</option>{lessons.map((lesson)=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
         <button type="button" onClick={async()=>{const select=document.getElementById("lesson-source") as HTMLSelectElement|null;if(!select?.value){setMessage("Select a lesson.");return;}const result=await createLessonFlashcardDeck(select.value);setMessage(result.error??result.success??"");}} className="mt-2 h-9 w-full rounded-md border border-border text-xs text-primary">Create lesson deck</button>
@@ -54,7 +60,7 @@ export function FlashcardWorkspace({ decks,cards,lessons=[],approvedNotes=[] }: 
             <label className="text-xs text-secondary">Front<textarea value={front} onChange={(event)=>setFront(event.target.value)} maxLength={5000} rows={3} className="mt-2 w-full rounded-md border border-border bg-background/60 px-3 py-2 text-sm text-primary" /></label>
             <label className="text-xs text-secondary">Back<textarea value={back} onChange={(event)=>setBack(event.target.value)} maxLength={10000} rows={3} className="mt-2 w-full rounded-md border border-border bg-background/60 px-3 py-2 text-sm text-primary" /></label>
           </div>
-          <button type="button" onClick={()=>void makeCard()} className="mt-3 h-10 rounded-md border border-border px-4 text-xs font-semibold text-primary">Add card</button>
+          <button type="button" disabled={creatingDeck||!selectedDeckId} onClick={()=>void makeCard()} className="mt-3 h-10 rounded-md border border-border px-4 text-xs font-semibold text-primary disabled:opacity-50">Add card</button>
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-semibold text-primary">Study session</h2><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Search cards" className="h-9 min-w-48 rounded-md border border-border bg-background/60 px-3 text-xs text-primary" /></div>

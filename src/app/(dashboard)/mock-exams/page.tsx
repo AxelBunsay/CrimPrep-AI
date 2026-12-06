@@ -15,7 +15,7 @@ async function Content({searchParams}: {searchParams:Promise<{error?:string}>}) 
  const {data:policy}=await db.from("rating_policies").select("id").eq("status","active").single();
  const [{data:weights},{data:bank,error:bankError},{data:history},{data:ratings}]=await Promise.all([
  db.from("rating_policy_subject_weights").select("blueprint_subject_id,weight_percentage,sort_order,exam_blueprint_subjects(official_name)").eq("policy_id",policy?.id ?? ""),
- trusted.from("mock_exam_question_bank").select("id,subject_id"),
+ trusted.from("mock_exam_question_bank").select("id,subject_id").or(`test_owner.is.null,test_owner.eq.${user.id}`),
  db.from("mock_examinations").select("attempt_id,configuration,created_at,policy_id,assessment_attempts(status)").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100),
  db.from("assessment_rating_snapshots").select("attempt_id,overall_rating,complete,subject_evidence").eq("owner_id",user.id),
  ]);
