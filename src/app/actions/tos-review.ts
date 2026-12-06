@@ -193,6 +193,7 @@ function sessionCoverageSummary(blueprint: PreparedBlueprint) {
   return `${blueprint.blueprint_code} v${blueprint.version}: ${description}`;
 }
 
+
 export async function saveTosReviewDraft(_state: TosReviewActionState, formData: FormData): Promise<TosReviewActionState> {
   const parsed = parseReviewFormData(formData);
   if (!parsed.success) return { fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]> };
@@ -222,6 +223,9 @@ export async function saveTosReviewDraft(_state: TosReviewActionState, formData:
     coverage_summary: summary,
     review_mode: "prc_tos",
     exam_blueprint_id: blueprint.id,
+    review_strategy: parsed.data.reviewStrategy,
+    bloom_level_ids: parsed.data.bloomLevelIds ?? [],
+    bloom_filter_snapshot: { selectedLevelIds: parsed.data.bloomLevelIds ?? [], status: (parsed.data.bloomLevelIds?.length ?? 0) ? "filtered" : "not_filtered" },
   }).select("id").single();
   if (sessionError || !session) return { error: "Could not save the PRC TOS review draft; verify the reviewed migration is applied." };
 
@@ -238,6 +242,40 @@ export async function saveTosReviewDraft(_state: TosReviewActionState, formData:
   if (allocationError) {
     await context.supabase.from("review_sessions").delete().eq("id", session.id).eq("owner_id", context.user.id);
     return { error: "Could not save the TOS subject allocations." };
+  }
+  if (parsed.data.tosCompetencyIds?.length) {
+    const selectedSubjectIds = new Set(blueprint.allocations.map((allocation) => allocation.id));
+    const { data: competencies } = await context.supabase
+      .from("exam_competencies")
+      .select("id,blueprint_subject_id,verification_status,competency_type")
+      .in("id", parsed.data.tosCompetencyIds);
+    const rows = (competencies ?? [])
+      .filter((competency) => selectedSubjectIds.has(competency.blueprint_subject_id))
+      .map((competency) => ({
+        owner_id: context.user.id,
+        review_session_id: session.id,
+        competency_id: competency.id,
+        mapping_status: competency.verification_status === "verified"
+          ? "verified_official"
+          : competency.competency_type === "application_defined"
+            ? "application_defined"
+            : "suggested",
+        source_snapshot: {
+          blueprint_id: blueprint.id,
+          blueprint_version: blueprint.version,
+          competency_id: competency.id,
+          verification_status: competency.verification_status,
+          competency_type: competency.competency_type,
+          provenance: "tos-competency-selection",
+        },
+      }));
+    if (rows.length) {
+      const { error: competencyError } = await trusted.from("review_session_competency_sources").insert(rows);
+      if (competencyError) {
+        await context.supabase.from("review_sessions").delete().eq("id", session.id).eq("owner_id", context.user.id);
+        return { error: `Could not preserve the selected competency provenance: ${competencyError.message.slice(0, 180)}` };
+      }
+    }
   }
   revalidatePath("/review");
   return { error: "PRC TOS review draft saved." };
@@ -316,6 +354,9 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
     coverage_summary: sessionCoverageSummary(blueprint),
     review_mode: "prc_tos",
     exam_blueprint_id: blueprint.id,
+    review_strategy: parsed.data.reviewStrategy,
+    bloom_level_ids: parsed.data.bloomLevelIds ?? [],
+    bloom_filter_snapshot: { selectedLevelIds: parsed.data.bloomLevelIds ?? [], status: (parsed.data.bloomLevelIds?.length ?? 0) ? "filtered" : "not_filtered" },
   }).select("id").single();
   if (sessionError || !session) return { error: "Could not create the TOS review session. Verify the reviewed migration is applied." };
 
@@ -331,6 +372,40 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
   if (allocationError) {
     await context.supabase.from("review_sessions").delete().eq("id", session.id).eq("owner_id", context.user.id);
     return { error: "Could not persist the TOS allocation plan." };
+  }
+  if (parsed.data.tosCompetencyIds?.length) {
+    const selectedSubjectIds = new Set(blueprint.allocations.map((allocation) => allocation.id));
+    const { data: competencies } = await context.supabase
+      .from("exam_competencies")
+      .select("id,blueprint_subject_id,verification_status,competency_type")
+      .in("id", parsed.data.tosCompetencyIds);
+    const rows = (competencies ?? [])
+      .filter((competency) => selectedSubjectIds.has(competency.blueprint_subject_id))
+      .map((competency) => ({
+        owner_id: context.user.id,
+        review_session_id: session.id,
+        competency_id: competency.id,
+        mapping_status: competency.verification_status === "verified"
+          ? "verified_official"
+          : competency.competency_type === "application_defined"
+            ? "application_defined"
+            : "suggested",
+        source_snapshot: {
+          blueprint_id: blueprint.id,
+          blueprint_version: blueprint.version,
+          competency_id: competency.id,
+          verification_status: competency.verification_status,
+          competency_type: competency.competency_type,
+          provenance: "tos-competency-selection",
+        },
+      }));
+    if (rows.length) {
+      const { error: competencyError } = await trusted.from("review_session_competency_sources").insert(rows);
+      if (competencyError) {
+        await context.supabase.from("review_sessions").delete().eq("id", session.id).eq("owner_id", context.user.id);
+        return { error: `Could not preserve the selected competency provenance: ${competencyError.message.slice(0, 180)}` };
+      }
+    }
   }
   const sourceMaterialIds = [...new Set(groups.flatMap((group) => group.materialIds))];
   if (sourceMaterialIds.length) {

@@ -50,7 +50,7 @@ export function AssessmentLauncher({
             <input type="hidden" name="modeCode" value="exam" />
             <label htmlFor="assessment-duration" className="grid gap-1.5 text-sm text-secondary">Duration
               <select id="assessment-duration" name="durationMinutes" defaultValue="30" className="h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-primary">
-                {[15, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+                {[1, 15, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} {minutes === 1 ? "minute" : "minutes"}</option>)}
               </select>
             </label>
             <button type="submit" className="flex h-11 w-full items-center justify-center rounded-md bg-accent px-5 text-sm font-semibold text-primary">Start Exam Mode</button>

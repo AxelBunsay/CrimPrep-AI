@@ -25,12 +25,20 @@ export function AssessmentPlayer({
   mode,
   deadlineAt,
   questions,
+  mockExam = false,
+  serverNow,
 }: {
   attemptId: string;
   mode: "learning" | "exam";
   deadlineAt: string | null;
   questions: AssessmentPlayerQuestion[];
+  mockExam?: boolean;
+  serverNow?: number;
 }) {
+  const [clockOffset] = useState(() => serverNow ? serverNow - Date.now() : 0);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [pendingMockSaves, setPendingMockSaves] = useState(0);
+  const failedMockSaves = useRef(new Set<string>());
   const [currentIndex, setCurrentIndex] = useState(0);
   const [responses, setResponses] = useState(() => Object.fromEntries(questions.map((question) => [question.id, question.responsePayload])));
   const [flags, setFlags] = useState(() => Object.fromEntries(questions.map((question) => [question.id, question.isFlagged])));
@@ -47,7 +55,7 @@ export function AssessmentPlayer({
   const [saveState, setSaveState] = useState<AssessmentActionState>(undefined);
   const [saving, startSaveTransition] = useTransition();
   const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false);
-  const [remainingSeconds, setRemainingSeconds] = useState(() => deadlineAt ? Math.max(0, Math.ceil((Date.parse(deadlineAt) - Date.now()) / 1000)) : null);
+  const [remainingSeconds, setRemainingSeconds] = useState(() => deadlineAt ? Math.max(0, Math.ceil((Date.parse(deadlineAt) - (Date.now() + clockOffset)) / 1000)) : null);
   const responseFormRef = useRef<HTMLFormElement>(null);
   const timeoutFormRef = useRef<HTMLFormElement>(null);
   const previousQuestionRef = useRef<string | null>(null);
@@ -64,7 +72,7 @@ export function AssessmentPlayer({
   useEffect(() => {
     if (!deadlineAt || mode !== "exam") return;
     const updateClock = () => {
-      const next = Math.max(0, Math.ceil((Date.parse(deadlineAt) - Date.now()) / 1000));
+      const next = Math.max(0, Math.ceil((Date.parse(deadlineAt) - (Date.now() + clockOffset)) / 1000));
       setRemainingSeconds(next);
       if (next === 0 && !timeoutSubmittedRef.current) {
         timeoutSubmittedRef.current = true;
@@ -74,22 +82,42 @@ export function AssessmentPlayer({
     updateClock();
     const interval = window.setInterval(updateClock, 1000);
     return () => window.clearInterval(interval);
-  }, [deadlineAt, mode]);
+  }, [deadlineAt, mode, clockOffset]);
 
   useEffect(() => {
+    if (mockExam) return;
     if (previousQuestionRef.current === currentQuestion.id) {
       const timeout = window.setTimeout(() => responseFormRef.current?.requestSubmit(), 650);
       return () => window.clearTimeout(timeout);
     }
     previousQuestionRef.current = currentQuestion.id;
-  }, [currentQuestion.id, currentResponse, currentFlag]);
+  }, [currentQuestion.id, currentResponse, currentFlag, mockExam]);
 
   function setCurrentResponse(value: AssessmentAnswer) {
     setResponses((current) => ({ ...current, [currentQuestion.id]: value }));
+    if (mockExam) queueSave(value, currentFlag);
   }
 
+  function queueSave(value: AssessmentAnswer, flagged: boolean) {
+    const data = new FormData();
+    data.set("attemptId",attemptId); data.set("attemptQuestionId",currentQuestion.id);
+    data.set("responsePayload",value === null ? "" : JSON.stringify(value)); data.set("isFlagged",String(flagged));
+    setPendingMockSaves(n=>n+1);
+    setSaveState(undefined);
+    saveQueue.current = saveQueue.current.then(async () => {
+      try { const result=await saveAssessmentResponse(undefined,data); if(result?.error) failedMockSaves.current.add(String(data.get("attemptQuestionId"))); else failedMockSaves.current.delete(String(data.get("attemptQuestionId"))); setSaveState(result); }
+      catch { failedMockSaves.current.add(String(data.get("attemptQuestionId"))); setSaveState({error:"Response not saved. Check your connection and use Save response to retry."}); }
+      finally { setPendingMockSaves(n=>n-1); }
+    });
+  }
+  async function submitMock(form: FormData) {
+    await saveQueue.current;
+    if(failedMockSaves.current.size > 0 && form.get("forceExpired")!=="true") { setSaveState({error:"Some responses are not saved. Revisit those questions and save again before submitting."}); setShowSubmitConfirmation(false); return; }
+    await submitAssessmentAttempt(form);
+  }
   function handleResponseSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mockExam) { queueSave(currentResponse,currentFlag); return; }
     const formData = new FormData(event.currentTarget);
     startSaveTransition(async () => {
       const result = await saveAssessmentResponse(saveState, formData);
@@ -116,7 +144,10 @@ export function AssessmentPlayer({
 
   function renderAnswerControl() {
     const payload = currentQuestion.questionPayload;
-    const options = Array.isArray(payload.options) ? payload.options.filter((option): option is string => typeof option === "string") : [];
+    const payloadOptions = Array.isArray(payload.options) ? payload.options.filter((option): option is string => typeof option === "string") : [];
+    const options = currentQuestion.questionType === "true_false" && payloadOptions.length === 0
+      ? ["True", "False"]
+      : payloadOptions;
     if (currentQuestion.questionType === "multiple_choice" || currentQuestion.questionType === "true_false") {
       return <fieldset className="grid gap-2" aria-label="Answer options">
         {options.map((option) => <label key={option} className="flex min-h-12 items-center gap-3 rounded-md border border-border px-3 text-sm text-primary">
@@ -169,11 +200,11 @@ export function AssessmentPlayer({
             <input type="hidden" name="isFlagged" value={String(currentFlag)} />
             {renderAnswerControl()}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm text-secondary"><input type="checkbox" checked={currentFlag} onChange={(event) => setFlags((current) => ({ ...current, [currentQuestion.id]: event.target.checked }))} className="size-4 accent-violet-500" />Flag for later review</label>
-              <button type="submit" disabled={saving} className="h-10 rounded-md border border-border px-4 text-sm font-semibold text-primary disabled:opacity-50">{saving ? "Saving…" : "Save response"}</button>
+              <label className="flex items-center gap-2 text-sm text-secondary"><input type="checkbox" checked={currentFlag} onChange={(event) => {setFlags((current) => ({ ...current, [currentQuestion.id]: event.target.checked })); if(mockExam) queueSave(currentResponse,event.target.checked);}} className="size-4 accent-violet-500" />Flag for later review</label>
+              <button type="submit" disabled={saving || pendingMockSaves > 0} className="h-10 rounded-md border border-border px-4 text-sm font-semibold text-primary disabled:opacity-50">{saving || pendingMockSaves > 0 ? "Saving…" : "Save response"}</button>
             </div>
-            {saveState?.error && saveState.attemptQuestionId === currentQuestion.id ? <p role="alert" className="text-sm text-error">{saveState.error}</p> : null}
-            {savedMessage ? <p role="status" className="text-sm text-success">{savedMessage}</p> : null}
+            {saveState?.error && (mockExam || saveState.attemptQuestionId === currentQuestion.id) ? <p role="alert" className="text-sm text-error">{saveState.error}</p> : null}
+            {savedMessage && pendingMockSaves === 0 ? <p role="status" className="text-sm text-success">{savedMessage}</p> : null}
             {feedback ? <div role="status" aria-live="polite" className="grid gap-2 rounded-md border border-border bg-background/60 p-4 text-sm">
               <p className={feedback.isCorrect ? "font-semibold text-success" : feedback.answered ? "font-semibold text-error" : "font-semibold text-warning"}>{!feedback.answered ? "Not answered" : feedback.isCorrect ? "Correct" : "Not quite"}</p>
               {feedback.answered ? <p className="text-primary">Answer: {formatAnswer(feedback.correctAnswers ?? feedback.correctAnswer ?? feedback.acceptedAlternatives)}</p> : null}
@@ -190,6 +221,7 @@ export function AssessmentPlayer({
       </section>
       <aside className="h-fit rounded-lg border border-border bg-card p-4" aria-label="Question navigator">
         <div className="flex items-baseline justify-between"><h2 className="text-sm font-semibold text-primary">Questions</h2><span className="text-xs text-secondary">{answeredCount}/{questions.length} answered</span></div>
+        {mockExam && <div className="mt-3 grid gap-2" aria-label="Subject sections">{[...new Set(questions.map(q=>q.subjectLabel))].map(label=><button type="button" key={label} onClick={()=>moveTo(questions.findIndex(q=>q.subjectLabel===label))} className="text-left text-xs text-highlight">{label}</button>)}<button type="button" onClick={()=>setShowSubmitConfirmation(true)} className="rounded border border-border p-2 text-sm">Submit examination</button></div>}
         <ol className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-4">
           {questions.map((question, index) => {
             const response = responses[question.id];
@@ -200,7 +232,7 @@ export function AssessmentPlayer({
             </button></li>;
           })}
         </ol>
-        {mode === "exam" ? <form action={submitAssessmentAttempt} ref={timeoutFormRef} className="mt-4">
+        {mode === "exam" ? <form action={mockExam ? submitMock : submitAssessmentAttempt} ref={timeoutFormRef} className="mt-4">
           <input type="hidden" name="attemptId" value={attemptId} />
           <input type="hidden" name="forceExpired" value="true" />
         </form> : null}
@@ -208,10 +240,10 @@ export function AssessmentPlayer({
       {showSubmitConfirmation ? <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" role="presentation">
         <section role="dialog" aria-modal="true" aria-labelledby="submit-title" className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl">
           <h2 id="submit-title" className="text-lg font-semibold text-primary">Submit this assessment?</h2>
-          <p className="mt-2 text-sm text-secondary">Unanswered questions will remain unanswered. Submitted responses cannot be changed.</p>
+          <p className="mt-2 text-sm text-secondary">{questions.length - answeredCount} unanswered questions will remain unanswered. Submitted responses cannot be changed.</p>
           <div className="mt-5 flex justify-end gap-3">
             <button type="button" onClick={() => setShowSubmitConfirmation(false)} className="h-10 rounded-md border border-border px-4 text-sm text-primary">Continue assessment</button>
-            <form action={submitAssessmentAttempt}>
+            <form action={mockExam ? submitMock : submitAssessmentAttempt}>
               <input type="hidden" name="attemptId" value={attemptId} />
               <input type="hidden" name="forceExpired" value="false" />
               <button type="submit" className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-primary">Confirm submission</button>

@@ -10,8 +10,12 @@ export default function AssessmentAttemptPage({ params }: { params: Promise<{ at
   return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-background"><p className="text-sm text-secondary">Loading assessment...</p></main>}><AssessmentAttemptContent params={params} /></Suspense>;
 }
 
+// Sample request time after connection() for the display clock; PostgreSQL enforces deadlines.
+async function readServerTime() { return Date.now(); }
+
 async function AssessmentAttemptContent({ params }: { params: Promise<{ attemptId: string }> }) {
   await connection();
+  const serverNow = await readServerTime();
   const { attemptId } = await params;
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
@@ -34,6 +38,7 @@ async function AssessmentAttemptContent({ params }: { params: Promise<{ attemptI
       .eq("attempt_id", attempt.id).eq("owner_id", user.id).maybeSingle(),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
+  const { data: mockExam } = await supabase.from("mock_examinations").select("attempt_id").eq("attempt_id",attempt.id).eq("owner_id",user.id).maybeSingle();
   const { data: scoreRows } = attempt.mode_code === "learning"
     ? await supabase.from("assessment_objective_scores")
       .select("attempt_question_id,is_correct,revealed_correct_answer,explanation,accepted_alternatives")
@@ -64,6 +69,6 @@ async function AssessmentAttemptContent({ params }: { params: Promise<{ attemptI
 
   return <AppShell fullName={fullName} email={user.email}>
     <AssessmentPlayer attemptId={attempt.id} mode={attempt.mode_code as "learning" | "exam"}
-      deadlineAt={timer?.deadline_at ?? null} questions={questions} />
+      deadlineAt={timer?.deadline_at ?? null} questions={questions} mockExam={Boolean(mockExam)} serverNow={mockExam ? serverNow : undefined} />
   </AppShell>;
 }

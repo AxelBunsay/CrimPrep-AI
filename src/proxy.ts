@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
-  const isProtected = pathname.startsWith("/dashboard") || pathname.startsWith("/subjects") || pathname.startsWith("/library") || pathname.startsWith("/review") || pathname.startsWith("/settings") || pathname === "/update-password";
+  const isProtected = pathname.startsWith("/dashboard") || pathname.startsWith("/subjects") || pathname.startsWith("/library") || pathname.startsWith("/notes") || pathname.startsWith("/review") || pathname.startsWith("/settings") || pathname === "/update-password";
   const isAuthPage = pathname === "/login" || pathname === "/register";
 
   if (isProtected && !data.user) {
@@ -42,5 +42,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/subjects/:path*", "/library/:path*", "/review/:path*", "/settings/:path*", "/login", "/register", "/forgot-password", "/update-password"],
+  matcher: ["/dashboard/:path*", "/subjects/:path*", "/library/:path*", "/notes/:path*", "/review/:path*", "/settings/:path*", "/login", "/register", "/forgot-password", "/update-password"],
 };

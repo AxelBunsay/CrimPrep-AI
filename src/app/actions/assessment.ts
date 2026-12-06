@@ -9,6 +9,7 @@ import { isPhase7MockGenerationAllowed } from "@/lib/ai/test-mock-gate";
 import { DeterministicMockEssayEvaluator } from "@/lib/assessments/essay-evaluation";
 import { parseAssessmentResponsePayload } from "@/lib/assessments/response-payload";
 import { materializePhase9Attempt } from "@/lib/analytics/materialize";
+import { createAssessmentRatingSnapshot } from "@/app/actions/weighted-ratings";
 
 export type AssessmentActionState = {
   error?: string;
@@ -133,6 +134,7 @@ export async function submitAssessmentAttempt(formData: FormData): Promise<void>
   });
   if (error || !data?.ok) redirect(`/assessments/${attempt.id}?submit_error=${encodeURIComponent(data?.error ?? "submit_failed")}`);
   const materialization = await materializePhase9Attempt(context.user.id, attempt.id);
+  await createAssessmentRatingSnapshot(attempt.id);
   if (!materialization.ok && process.env.PLAYWRIGHT_TEST === "true") {
     console.error(`[Phase 9 materialization] ${materialization.error}`);
   }

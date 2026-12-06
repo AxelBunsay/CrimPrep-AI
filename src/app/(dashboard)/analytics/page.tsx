@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createDailyStudyPlan, estimateMastery } from "@/lib/analytics/phase9";
 import { CompleteStudyPlanDayForm, DifficultyOverrideForm, RepetitionCompletionForm, ReschedulePlanDayForm, StudyPlanForm } from "@/components/analytics/study-plan-form";
 import { AnalyticsCharts } from "@/components/analytics/analytics-charts";
+import { RatingHistory } from "@/components/rating/rating-history";
 
 export default function AnalyticsPage() {
   return (
@@ -25,7 +26,7 @@ async function AnalyticsContent() {
   const supabase = await createClient();
   if (!supabase) redirect("/login?auth_error=configuration");
 
-  const [{ data: profile }, { data: scores }, { data: attempts }, { data: responses }, { data: reviews }, { data: plan }, { data: subjectSummaryRows }, { data: learningEvents }, { data: difficulty }, { data: smartReviews }, { data: planDays }, { data: ownedSubjects }] = await Promise.all([
+  const [{ data: profile }, { data: scores }, { data: attempts }, { data: responses }, { data: reviews }, { data: plan }, { data: subjectSummaryRows }, { data: learningEvents }, { data: difficulty }, { data: smartReviews }, { data: planDays }, { data: ownedSubjects }, { data: bloomEvidence }, { data: bloomLevels }, { data: ratingSnapshots }, { data: ratingPolicies }] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     supabase.from("assessment_objective_scores").select("answered,is_correct,earned_points,attempt_question_id").eq("owner_id", user.id),
     supabase.from("assessment_attempts").select("id,status,mode_code,started_at").eq("owner_id", user.id).order("started_at", { ascending: false }),
@@ -38,6 +39,10 @@ async function AnalyticsContent() {
     supabase.from("smart_review_recommendations").select("id,subject_label,difficulty,priority_score,reason,status").eq("owner_id", user.id).in("status", ["pending", "started"]).order("priority_score", { ascending: false }).limit(10),
     supabase.from("study_plan_days").select("id,plan_date,planned_minutes,focus,status,subject_ids").eq("owner_id", user.id).order("plan_date").limit(30),
     supabase.from("subjects").select("id,name").eq("owner_id", user.id).eq("archived", false).order("name"),
+    supabase.from("bloom_attempt_evidence").select("bloom_level_id,attempted,answered,correct,source_mapping_status").eq("owner_id", user.id),
+    supabase.from("bloom_cognitive_levels").select("id,level_code,level_name,level_order").order("level_order"),
+    supabase.from("assessment_rating_snapshots").select("id,policy_id,calculated_at,overall_rating,status,complete,subject_evidence").eq("owner_id", user.id).order("calculated_at", {ascending:false}).limit(20),
+    supabase.from("rating_policies").select("id,policy_code,version,overall_benchmark,subject_minimum"),
   ]);
 
   const summariesBySubject = new Map<string, {
@@ -129,6 +134,24 @@ async function AnalyticsContent() {
     };
   }).filter((item) => item.answered > 0);
 
+  const bloomSummaries = (bloomLevels ?? []).map((level) => {
+    const evidence = (bloomEvidence ?? []).filter((row) => row.bloom_level_id === level.id);
+    const attempted = evidence.filter((row) => row.attempted).length;
+    const answered = evidence.filter((row) => row.answered).length;
+    const correct = evidence.filter((row) => row.correct === true).length;
+    const incorrect = evidence.filter((row) => row.correct === false).length;
+    const unanswered = evidence.filter((row) => row.answered === false).length;
+    return {
+      levelName: level.level_name,
+      attempted,
+      answered,
+      correct,
+      incorrect,
+      unanswered,
+      accuracy: answered >= 5 ? Math.round(correct / answered * 100) : null,
+    };
+  });
+
   return (
     <AppShell fullName={fullName} email={user.email}>
       <main className="min-h-[calc(100vh-80px)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -139,11 +162,25 @@ async function AnalyticsContent() {
             <p className="mt-2 text-sm text-secondary">Objective practice evidence only. Essay, pending, and mock essay scores are excluded from mastery.</p>
           </header>
 
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Learning summary">
+          <RatingHistory snapshots={ratingSnapshots ?? []} policies={ratingPolicies ?? []} />
+
+          <section className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Learning summary">
             <Metric icon={Target} label="Objective accuracy" value={accuracy === null ? "Insufficient data" : `${accuracy}%`} detail={attempted ? `${correct} correct of ${attempted} answered` : "No objective answers"} />
             <Metric icon={ClipboardCheck} label="Completed assessments" value={String(completedAttempts.length)} detail="Submitted or expired attempts" />
             <Metric icon={Gauge} label="Mastery" value={mastery.status === "insufficient" ? "Insufficient evidence" : `${mastery.score}% — ${mastery.status}`} detail={mastery.explanation} />
             <Metric icon={CalendarClock} label="Repetition reviews" value={String(upcoming)} detail={`${overdue} overdue`} />
+          </section>
+
+          <section className="mt-7 rounded-lg border border-border bg-card p-5" aria-labelledby="bloom-performance-heading">
+            <h2 id="bloom-performance-heading" className="text-base font-semibold text-primary">Bloom cognitive-level performance</h2>
+            <p className="mt-1 text-xs text-secondary">Objective evidence only. A low recalling score is not the same as weak application or analysis.</p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {bloomSummaries.map((summary) => <article key={summary.levelName} className="rounded-md border border-border bg-background/30 p-3">
+                <p className="text-sm font-semibold text-primary">{summary.levelName}</p>
+                <p className="mt-2 text-xs text-secondary">{summary.accuracy === null ? "Insufficient evidence" : `${summary.accuracy}% accuracy`}</p>
+                <p className="mt-1 text-[11px] text-secondary">{summary.correct} correct · {summary.incorrect} incorrect · {summary.unanswered} unanswered · {summary.answered} answered</p>
+              </article>)}
+            </div>
           </section>
 
           <section className="mt-7 rounded-lg border border-border bg-card p-5">

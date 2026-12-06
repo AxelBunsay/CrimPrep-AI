@@ -31,6 +31,28 @@ export type TosCompetency = {
   code: string;
   title: string;
   description: string | null;
+  coverageAreaId: string | null;
+  verificationStatus: "verified" | "unverified";
+  competencyType: "verified_official" | "application_defined" | "suggested" | "unmapped";
+  evidenceStrength: "insufficient" | "application_mapping" | "verified_source" | "expert_verified";
+  sortOrder: number;
+};
+
+export type TosCoverageArea = {
+  id: string;
+  blueprintSubjectId: string;
+  slug: string;
+  title: string;
+};
+
+export type TosCompetencyPerformance = {
+  competencyId: string;
+  attempted: number;
+  correct: number;
+  incorrect: number;
+  unanswered: number;
+  accuracy: number | null;
+  status: "insufficient" | "weak" | "developing" | "proficient";
 };
 
 export type TosSourceReference = {
@@ -51,6 +73,9 @@ export type TosOverview = {
   competencies: TosCompetency[];
   sourceReferences: TosSourceReference[];
   unmappedMaterialCount: number;
+  coverageAreas: TosCoverageArea[];
+  competencyLessonMappings: Array<{ competencyId: string; lessonId: string; revisionId: string | null; mappingStatus: string }>;
+  competencyPerformance: TosCompetencyPerformance[];
 };
 
 const unavailable: TosOverview = {
@@ -63,6 +88,9 @@ const unavailable: TosOverview = {
   competencies: [],
   sourceReferences: [],
   unmappedMaterialCount: 0,
+  coverageAreas: [],
+  competencyLessonMappings: [],
+  competencyPerformance: [],
 };
 
 export async function loadTosOverview(supabase: SupabaseClient, ownerId: string): Promise<TosOverview> {
@@ -94,10 +122,17 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
     .eq("blueprint_id", blueprint.id);
   const { data: competencyRows, error: competencyError } = await supabase
     .from("exam_competencies")
-    .select("id,blueprint_subject_id,competency_code,title,description")
+    .select("id,blueprint_subject_id,coverage_area_id,competency_code,title,description,verification_status,competency_type,evidence_strength,sort_order")
     .in("blueprint_subject_id", subjectIds)
-    .eq("verification_status", "verified");
+    .order("sort_order");
   if (materialsError || mappingError || competencyError) return unavailable;
+
+  const { data: coverageRows, error: coverageError } = await supabase
+    .from("learning_coverage_areas")
+    .select("id,blueprint_subject_id,slug,title")
+    .in("blueprint_subject_id", subjectIds)
+    .order("sort_order");
+  if (coverageError) return unavailable;
 
   const { data: sourceLinks, error: sourceLinkError } = await supabase
     .from("exam_blueprint_source_references")
@@ -135,6 +170,18 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
       .in("review_session_id", sessionIds)
     : { data: [], error: null };
   if (sessionsError || questionResult.error) return unavailable;
+
+  const competencyIds = (competencyRows ?? []).map((competency) => competency.id as string);
+  const lessonMappingResult = competencyIds.length
+    ? await supabase.from("competency_lesson_mappings")
+      .select("competency_id,lesson_id,revision_id,mapping_status")
+      .in("competency_id", competencyIds)
+    : { data: [], error: null };
+  const evidenceResult = await supabase
+    .from("competency_attempt_evidence")
+    .select("competency_id,attempted,correct,answered")
+    .eq("owner_id", ownerId);
+  if (lessonMappingResult.error || evidenceResult.error) return unavailable;
 
   const materialRows = (materials ?? []).map((material) => ({
     id: material.id as string,
@@ -182,9 +229,14 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
     competencies: (competencyRows ?? []).map((competency) => ({
       id: competency.id as string,
       blueprintSubjectId: competency.blueprint_subject_id as string,
+      coverageAreaId: competency.coverage_area_id as string | null,
       code: competency.competency_code as string,
       title: competency.title as string,
       description: competency.description as string | null,
+      verificationStatus: competency.verification_status as "verified" | "unverified",
+      competencyType: competency.competency_type as TosCompetency["competencyType"],
+      evidenceStrength: competency.evidence_strength as TosCompetency["evidenceStrength"],
+      sortOrder: Number(competency.sort_order),
     })),
     sourceReferences: (sourceResult.data ?? []).map((reference) => ({
       code: reference.reference_code as string,
@@ -194,5 +246,33 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
       verificationStatus: reference.verification_status as TosSourceReference["verificationStatus"],
     })),
     unmappedMaterialCount: materialRows.filter((material) => !mappedMaterialIds.has(material.id)).length,
+    coverageAreas: (coverageRows ?? []).map((area) => ({
+      id: area.id as string,
+      blueprintSubjectId: area.blueprint_subject_id as string,
+      slug: area.slug as string,
+      title: area.title as string,
+    })),
+    competencyLessonMappings: (lessonMappingResult.data ?? []).map((mapping) => ({
+      competencyId: mapping.competency_id as string,
+      lessonId: mapping.lesson_id as string,
+      revisionId: mapping.revision_id as string | null,
+      mappingStatus: mapping.mapping_status as string,
+    })),
+    competencyPerformance: competencyIds.map((competencyId) => {
+      const evidence = (evidenceResult.data ?? []).filter((row) => row.competency_id === competencyId);
+      const attempted = evidence.filter((row) => row.attempted).length;
+      const correct = evidence.filter((row) => row.correct === true).length;
+      const incorrect = evidence.filter((row) => row.correct === false).length;
+      const unanswered = evidence.filter((row) => row.answered === false).length;
+      const accuracy = attempted ? Math.round((correct / attempted) * 100) : null;
+      const status: TosCompetencyPerformance["status"] = attempted < 5
+        ? "insufficient"
+        : accuracy !== null && accuracy < 50
+          ? "weak"
+          : accuracy !== null && accuracy < 75
+            ? "developing"
+            : "proficient";
+      return { competencyId, attempted, correct, incorrect, unanswered, accuracy, status };
+    }),
   };
 }

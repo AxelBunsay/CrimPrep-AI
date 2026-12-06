@@ -107,35 +107,54 @@ export async function materializePhase9Attempt(ownerId: string, attemptId: strin
     explanation: "Computed from finalized objective learning events only; essay evaluations are excluded.",
   }];
 
+  const subjectEvidence = new Map<string, {
+    subject_key: string;
+    subject_label: string;
+    blueprint_subject_id: string | null;
+    attempted: number;
+    correct: number;
+  }>();
   for (const summary of summaries ?? []) {
-    const subjectAttempted = summary.objective_correct_count + summary.objective_incorrect_count;
+    const existing = subjectEvidence.get(summary.subject_key);
+    const attempted = summary.objective_correct_count + summary.objective_incorrect_count;
+    subjectEvidence.set(summary.subject_key, {
+      subject_key: summary.subject_key,
+      subject_label: summary.subject_label,
+      blueprint_subject_id: summary.blueprint_subject_id ?? null,
+      attempted: (existing?.attempted ?? 0) + attempted,
+      correct: (existing?.correct ?? 0) + summary.objective_correct_count,
+    });
+  }
+
+  for (const evidence of subjectEvidence.values()) {
+    const subjectAttempted = evidence.attempted;
     if (subjectAttempted < MASTERY_MINIMUM_ATTEMPTS) {
       masterySnapshots.push({
-        id: createPhase9SnapshotId(ownerId, attemptId, `subject:${summary.subject_key}`),
+        id: createPhase9SnapshotId(ownerId, attemptId, `subject:${evidence.subject_key}`),
         owner_id: ownerId,
-        subject_key: summary.subject_key,
-        subject_label: summary.subject_label,
-        blueprint_subject_id: summary.blueprint_subject_id,
+        subject_key: evidence.subject_key,
+        subject_label: evidence.subject_label,
+        blueprint_subject_id: evidence.blueprint_subject_id,
         status: "insufficient",
         score: null,
         attempted_count: subjectAttempted,
-        correct_count: summary.objective_correct_count,
+        correct_count: evidence.correct,
         repeated_mistake_count: 0,
         explanation: "Insufficient finalized objective evidence.",
       });
       continue;
     }
-    const subjectScore = Math.round(summary.objective_correct_count / subjectAttempted * 100);
+    const subjectScore = Math.round(evidence.correct / subjectAttempted * 100);
     masterySnapshots.push({
-      id: createPhase9SnapshotId(ownerId, attemptId, `subject:${summary.subject_key}`),
+      id: createPhase9SnapshotId(ownerId, attemptId, `subject:${evidence.subject_key}`),
       owner_id: ownerId,
-      subject_key: summary.subject_key,
-      subject_label: summary.subject_label,
-      blueprint_subject_id: summary.blueprint_subject_id,
+      subject_key: evidence.subject_key,
+      subject_label: evidence.subject_label,
+      blueprint_subject_id: evidence.blueprint_subject_id,
       status: subjectScore < 50 ? "low" : subjectScore < 75 ? "developing" : "proficient",
       score: subjectScore,
       attempted_count: subjectAttempted,
-      correct_count: summary.objective_correct_count,
+      correct_count: evidence.correct,
       repeated_mistake_count: 0,
       explanation: "Computed from finalized objective assessment evidence.",
     });
