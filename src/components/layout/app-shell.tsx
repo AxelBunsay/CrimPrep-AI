@@ -29,8 +29,8 @@ const navigation = [
   { label: "Learning Analytics", href: "/analytics", icon: BarChart3, enabled: true },
   { label: "Practice Quizzes", href: "#", icon: ClipboardCheck, enabled: false },
   { label: "Mock Exams", href: "#", icon: BarChart3, enabled: false },
-  { label: "Flashcards", href: "#", icon: Flashlight, enabled: false },
-  { label: "Mistake Review", href: "#", icon: BrainCircuit, enabled: false },
+  { label: "Flashcards", href: "/flashcards", icon: Flashlight, enabled: true },
+  { label: "Mistake Review", href: "/mistakes", icon: BrainCircuit, enabled: true },
   { label: "Account Settings", href: "/settings", icon: Settings, enabled: true },
 ];
 

@@ -120,3 +120,19 @@ The RA 10968 baseline is retained separately from 2026 revision-pending records.
 Official primary documents linked from the PRC Criminology professional page were downloaded and text-extracted. Resolution 02 s. 2024, Resolution 06 s. 2025, Resolution 07 s. 2025, and six subject TOS annexes are now source-recorded. Instance A contains 37 verified official top-level competencies, 37 application-defined competencies, 126 official and 126 application lesson mappings, and 112 verified competency-source links.
 
 Unresolved: exact Resolution 06 publication/effective date, subtopic and practice-outcome verification beyond top-level TOS topics, real competency-level exam allocation evidence, external-AI verification, and production/Phase 11 release reconciliation.
+
+## Phase 12.5: Enhanced review modes and flashcards
+
+Implemented locally: eight review-strategy presets, shared question-selection filtering, owner-private flashcard decks/cards/history, reveal/rating scheduling, mistake-review routing, protected answer-key disclosure after finalization, and server-side retry session creation.
+
+Verified: 200 Vitest tests passed, production build passed, the authenticated Flashcard/Mistake/strategy browser flow passed, and public auth browser tests passed 6/6. Remaining: complete real historical-mistake retry evidence, source-specific flashcard creation UI coverage, full timed expiration browser verification, and mixed-source/live-AI generation validation.
+
+Phase 12.5A targeted closure:
+
+- Mistake retry now creates a separate pre-authored retry session and preserves original assessment snapshots.
+- Flashcard manual and source-derived deck creation passed browser verification.
+- Mixed lesson and approved-Smart-Note source draft provenance passed.
+- Natural 1-minute Exam Mode expiration passed and redirected to submitted results.
+- Public auth browser suite passed 6/6 in isolation.
+- Synthetic acceptance accounts and flashcard data were cleaned.
+- Remaining: historical retry end-to-end result verification, uploaded-material/live-AI mixed generation, and full review-strategy distribution/shortage evidence.

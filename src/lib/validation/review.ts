@@ -34,6 +34,8 @@ export const sectionSchema = z.object({
 export const reviewSchema = z.object({
   title: z.string().trim().min(2).max(120),
   reviewMode: z.enum(["custom", "prc_tos"]).default("custom"),
+  reviewStrategy: z.enum(["quick_quiz","subject_review","competency_review","cognitive_review","mistake_review","flashcard_review","mixed_review","timed_practice"]).default("mixed_review"),
+  quickQuizCount: z.coerce.number().int().refine((value)=>[5,10,15,20].includes(value)).optional(),
   examBlueprintId: z.string().uuid().optional(),
   tosSubjectIds: z.array(z.string().uuid()).optional(),
   tosCompetencyIds: z.array(z.string().uuid()).optional(),
@@ -80,6 +82,8 @@ export function parseReviewFormData(formData: FormData) {
   return reviewSchema.safeParse({
     title: formData.get("title"),
     reviewMode: formData.get("reviewMode") || "custom",
+    reviewStrategy: formData.get("reviewStrategy") || "mixed_review",
+    quickQuizCount: formData.get("quickQuizCount") || undefined,
     examBlueprintId: formData.get("examBlueprintId") || undefined,
     tosSubjectIds: formData.getAll("tosSubjectId").map(String).filter(Boolean),
     tosCompetencyIds: formData.getAll("tosCompetencyId").map(String).filter(Boolean),

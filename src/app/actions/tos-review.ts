@@ -223,6 +223,7 @@ export async function saveTosReviewDraft(_state: TosReviewActionState, formData:
     coverage_summary: summary,
     review_mode: "prc_tos",
     exam_blueprint_id: blueprint.id,
+    review_strategy: parsed.data.reviewStrategy,
     bloom_level_ids: parsed.data.bloomLevelIds ?? [],
     bloom_filter_snapshot: { selectedLevelIds: parsed.data.bloomLevelIds ?? [], status: (parsed.data.bloomLevelIds?.length ?? 0) ? "filtered" : "not_filtered" },
   }).select("id").single();
@@ -353,6 +354,7 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
     coverage_summary: sessionCoverageSummary(blueprint),
     review_mode: "prc_tos",
     exam_blueprint_id: blueprint.id,
+    review_strategy: parsed.data.reviewStrategy,
     bloom_level_ids: parsed.data.bloomLevelIds ?? [],
     bloom_filter_snapshot: { selectedLevelIds: parsed.data.bloomLevelIds ?? [], status: (parsed.data.bloomLevelIds?.length ?? 0) ? "filtered" : "not_filtered" },
   }).select("id").single();

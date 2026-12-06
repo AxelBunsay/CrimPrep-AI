@@ -33,6 +33,8 @@ export function ReviewStudioForm({ subjects, materials, sections, topics, tosOve
   const [timed, setTimed] = useState(false);
   const [reviewMode, setReviewMode] = useState<"custom" | "prc_tos">("custom");
   const [selectedBloomIds, setSelectedBloomIds] = useState<string[]>([]);
+  const [reviewStrategy,setReviewStrategy]=useState("mixed_review");
+  const [quickQuizCount,setQuickQuizCount]=useState(10);
   const isPending = reviewMode === "custom" ? pending || generatePending : tosDraftPending || tosGeneratePending;
   const statusMessage = reviewMode === "custom"
     ? generateState?.error || state?.error
@@ -43,6 +45,20 @@ export function ReviewStudioForm({ subjects, materials, sections, topics, tosOve
   return (
     <form action={reviewMode === "custom" ? action : saveTosAction} className="grid gap-5">
       <input type="hidden" name="reviewMode" value={reviewMode} />
+      <input type="hidden" name="reviewStrategy" value={reviewStrategy} />
+      <input type="hidden" name="quickQuizCount" value={quickQuizCount} />
+      <section className="rounded-lg border border-border bg-card p-5">
+        <h2 className="text-base font-semibold text-primary">Review strategy</h2>
+        <p className="mt-1 text-xs text-secondary">Choose how sources and questions are prepared. Learning/Exam Mode remains separate.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {([
+            ["quick_quiz","Quick Quiz","Short practice"],["subject_review","Subject Review","One or more subjects"],["competency_review","Competency Review","Official/application competencies"],["cognitive_review","Cognitive Review","Bloom level filtering"],["mistake_review","Mistake Review","Previously missed questions"],["flashcard_review","Flashcard Review","Active recall"],["mixed_review","Mixed Review","Multiple learning sources"],["timed_practice","Timed Practice","Exam-style deadline"],
+          ] as const).map(([value,label,detail])=><label key={value} className={`min-h-20 cursor-pointer rounded-md border p-3 ${reviewStrategy===value?"border-accent/70 bg-accent/10":"border-border"}`}><input type="radio" name="reviewStrategyCard" value={value} checked={reviewStrategy===value} onChange={()=>setReviewStrategy(value)} className="sr-only" /><span className="block text-sm font-semibold text-primary">{label}</span><span className="mt-1 block text-xs text-secondary">{detail}</span></label>)}
+        </div>
+        {reviewStrategy==="mistake_review" ? <p className="mt-3 text-xs text-warning">Mistake Review uses submitted incorrect or unanswered responses and does not expose active examination keys.</p> : null}
+        {reviewStrategy==="flashcard_review" ? <p className="mt-3 text-xs text-warning">Flashcard Review remains a separate active-recall workflow. Use <a href="/flashcards" className="text-highlight underline">Flashcards</a>.</p> : null}
+        {reviewStrategy==="quick_quiz" ? <div className="mt-3 max-w-xs"><label htmlFor="quickQuizCount" className="mb-2 block text-xs text-secondary">Quick Quiz question count</label><select id="quickQuizCount" value={quickQuizCount} onChange={(event)=>setQuickQuizCount(Number(event.target.value))} className="h-9 w-full rounded-md border border-border bg-background/60 px-3 text-sm text-primary"><option value={5}>5 questions</option><option value={10}>10 questions</option><option value={15}>15 questions</option><option value={20}>20 questions</option></select></div> : null}
+      </section>
       <section className="rounded-lg border border-border bg-card p-5">
         <h2 className="text-base font-semibold text-primary">Review mode</h2>
         <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Review mode">
