@@ -74,6 +74,45 @@ async function TosCoverageContent() {
                 </div>
               </section>
 
+              <section className="mt-8" aria-labelledby="competency-heading">
+                <div className="mb-3">
+                  <h2 id="competency-heading" className="text-base font-semibold text-primary">Coverage areas and competencies</h2>
+                  <p className="mt-1 text-xs text-secondary">Application-defined competencies are learning organization aids, not verified official PRC competency requirements.</p>
+                </div>
+                <div className="grid gap-3">
+                  {overview.subjects.map((subject) => {
+                    const areas = overview.coverageAreas.filter((area) => area.blueprintSubjectId === subject.id);
+                    const competencies = overview.competencies.filter((competency) => competency.blueprintSubjectId === subject.id);
+                    return <details key={subject.id} className="rounded-lg border border-border bg-card">
+                      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">{subject.name} · {subject.weightPercentage}%</summary>
+                      <div className="grid gap-4 border-t border-border p-4">
+                        {areas.map((area) => {
+                          const areaCompetencies = competencies.filter((competency) => competency.coverageAreaId === area.id);
+                          return <article key={area.id} className="rounded-md border border-border bg-background/30 p-3">
+                            <h3 className="text-sm font-semibold text-primary">{area.title}</h3>
+                            {areaCompetencies.length ? <div className="mt-3 grid gap-2">
+                              {areaCompetencies.map((competency) => {
+                                const performance = overview.competencyPerformance.find((item) => item.competencyId === competency.id);
+                                const mappedLessons = overview.competencyLessonMappings.filter((mapping) => mapping.competencyId === competency.id).length;
+                                return <div key={competency.id} className="rounded-md border border-border px-3 py-2">
+                                  <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div><p className="text-xs font-semibold text-primary">{competency.title}</p><p className="mt-1 text-[11px] text-secondary">{competency.code} · {competency.competencyType.replaceAll("_", " ")}</p></div>
+                                    <span className={competency.verificationStatus === "verified" ? "text-xs text-success" : "text-xs text-warning"}>{competency.verificationStatus === "verified" ? "Verified official" : "Application/unverified"}</span>
+                                  </div>
+                                  <p className="mt-2 text-[11px] text-secondary">{mappedLessons} linked lesson(s) · {performance?.attempted ?? 0} objective evidence · {performance?.status === "insufficient" ? "insufficient evidence" : `${performance?.accuracy ?? 0}% accuracy (${performance?.status})`}</p>
+                                  {performance?.attempted ? <p className="mt-1 text-[10px] text-secondary">Correct {performance.correct} · Incorrect {performance.incorrect} · Unanswered {performance.unanswered}</p> : null}
+                                </div>;
+                              })}
+                            </div> : <p className="mt-2 text-xs text-secondary">No competency mapping yet.</p>}
+                          </article>;
+                        })}
+                        {areas.length === 0 ? <p className="text-xs text-secondary">No coverage areas mapped to this subject.</p> : null}
+                      </div>
+                    </details>;
+                  })}
+                </div>
+              </section>
+
               <section className="mt-8 rounded-lg border border-border bg-card p-5" aria-labelledby="mapping-heading">
                 <div className="mb-3 flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent/15 text-highlight"><BookOpen size={18} /></span><div><h2 id="mapping-heading" className="text-base font-semibold text-primary">Map your study materials</h2><p className="mt-1 text-xs text-secondary">Mappings are private to your account. Subject-level mapping is available while no competency descriptions are verified.</p></div></div>
                 {overview.materials.length ? <div className="mt-2">{overview.materials.map((material) => <TosMaterialMappingForm key={material.id} material={material} overview={overview} />)}</div> : <div className="mt-4 grid min-h-32 place-items-center rounded-md border border-dashed border-border px-5 text-center"><div><ClipboardCheck className="mx-auto text-secondary" size={22} /><p className="mt-3 text-sm font-medium text-primary">No study materials yet</p><p className="mt-1 text-xs text-secondary">Add a ready PDF or text material in your library before mapping TOS coverage.</p></div></div>}

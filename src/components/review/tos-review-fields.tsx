@@ -12,6 +12,7 @@ export function TosReviewFields({ overview, format, objectiveCount, essayCount }
   essayCount: number;
 }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedCompetencyIds, setSelectedCompetencyIds] = useState<string[]>([]);
   const blueprint = overview.blueprint;
   const selectedSubjects = overview.subjects.filter((subject) => selectedIds.includes(subject.id));
   const objectives = format === "essay" ? 0 : Math.max(0, Math.floor(objectiveCount));
@@ -39,6 +40,20 @@ export function TosReviewFields({ overview, format, objectiveCount, essayCount }
         <h2 className="mt-1 text-base font-semibold text-primary">{blueprint.title} · v{blueprint.version}</h2>
         <p className="mt-2 text-sm text-secondary">Weighted educational practice only. These AI-generated questions are not actual PRC examination questions.</p>
       </div>
+
+      {selectedIds.length ? <div className="rounded-md border border-border p-3">
+        <p className="text-sm font-medium text-primary">Competency selection</p>
+        <p className="mt-1 text-xs text-secondary">Application-defined competencies are optional and remain distinguishable from verified official mappings.</p>
+        <div className="mt-3 grid gap-2">
+          {overview.competencies.filter((competency) => selectedIds.includes(competency.blueprintSubjectId)).map((competency) => {
+            const checked = selectedCompetencyIds.includes(competency.id);
+            return <label key={competency.id} className={`flex min-h-11 items-start gap-3 rounded-md border px-3 py-2 text-xs ${checked ? "border-accent/70 bg-accent/10" : "border-border"}`}>
+              <input type="checkbox" name="tosCompetencyId" value={competency.id} checked={checked} onChange={() => setSelectedCompetencyIds((current) => current.includes(competency.id) ? current.filter((id) => id !== competency.id) : [...current, competency.id])} className="mt-0.5 accent-violet-500" />
+              <span><span className="block font-medium text-primary">{competency.title}</span><span className="mt-1 block text-secondary">{competency.verificationStatus === "verified" ? "Verified official mapping" : "Application-defined / unverified"}</span></span>
+            </label>;
+          })}
+        </div>
+      </div> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-primary">Select official subject areas</p>

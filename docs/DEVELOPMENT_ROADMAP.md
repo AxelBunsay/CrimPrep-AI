@@ -88,3 +88,21 @@ Instance-A integration checkpoint: baseline commit `d77e2b8559655dc96ef7e1aeb3c7
 Vitest passed 184/184, public Playwright passed 7/7 applicable tests, Smart Notes authenticated local OCR/browser testing passed, the assessment browser suite passed 6/6, and rollback-only Phase 8 and Phase 9 SQL suites passed 16/16 and 19/19 checks. TypeScript, ESLint, and production build passed.
 
 Development checkpoint verdict: GO. Production verdict: NO-GO until independent academic/legal verification, real handwritten accuracy evidence, complete deep source/browser verification, external-AI verification, HEIC/scanned-PDF decisions, and Phase 11 release reconciliation are complete.
+
+## Phase 12.3: Enhanced PRC TOS and competencies
+
+Local implementation is prepared against instance A. The additive migration adds regulatory metadata, 37 application-defined competencies, 126 lesson mappings, competency review provenance, assessment snapshot fields, and objective competency evidence.
+
+Verified baseline: `9c077732b8c47c274bf74831ce5daa4a762e1d79`.
+
+Phase 12.3A regulatory reconciliation: Resolution No. 02 s. 2024 and its six subject annex PDFs, Resolution No. 06 s. 2025, and Resolution No. 07 s. 2025 are text-verified from official primary documents. The reconciliation records 37 verified official top-level TOS topics, 37 application-defined competencies, 126 application lesson mappings, 126 verified lesson mappings, and 112 official competency-source links.
+
+Authenticated PRC Coverage/Review Studio competency selection passed. A lesson-practice assessment flow created objective competency evidence for answered and unanswered questions. Synthetic accounts and drafts were cleaned.
+
+Remaining gates: exact publication/effective-date confirmation for Resolution 06, subtopic-level practice-outcome reconciliation, real competency test allocation evidence, external-AI verification, and Phase 11/production release reconciliation. Live external AI remains disabled.
+
+## Phase 12.3A: Official regulatory source reconciliation
+
+Official primary documents linked from the PRC Criminology professional page were downloaded and text-extracted. Resolution 02 s. 2024, Resolution 06 s. 2025, Resolution 07 s. 2025, and six subject TOS annexes are now source-recorded. Instance A contains 37 verified official top-level competencies, 37 application-defined competencies, 126 official and 126 application lesson mappings, and 112 verified competency-source links.
+
+Unresolved: exact Resolution 06 publication/effective date, subtopic and practice-outcome verification beyond top-level TOS topics, real competency-level exam allocation evidence, external-AI verification, and production/Phase 11 release reconciliation.
