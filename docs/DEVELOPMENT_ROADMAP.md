@@ -72,3 +72,11 @@ The active PRC_LEC v1 blueprint contains the six official subject areas and weig
 Local implementation populated. Additive catalog, lesson, revision, reference, progress, bookmark, and private-note tables are implemented. The Subjects page now exposes official subject cards and routes to a structured lesson reader. All 37 application-defined coverage areas now have modules and lessons in the local migration. The Phase 12.2 dataset remains limited to verified subject weights and must not be represented as a verified detailed PRC competency syllabus until official subtopic sources are available.
 
 Keep live AI disabled. Reading progress is separate from mastery. Complete the outstanding 31 coverage areas, local database verification, browser tests, and Phase 11 release evidence before production migration or deployment.
+
+## Phase 12.2E: Smart Notes and handwriting recognition
+
+Batch A and B foundations are implemented. Real local OCR now uses Tesseract.js 7.0.0 for English and Filipino text with server-side WebAssembly processing and explicit consent. A synthetic mixed-language academic handwriting sample was recognized locally at 76% reported confidence; substitutions and unreadable words remain editable and mock OCR remains test-only.
+
+Implemented Smart Notes completion includes private original/processed images, inline previews, camera/multiple uploads, compression, crop/rotation controls, duplicate detection, quality warnings, page reordering, per-page recognition/retry, transcription editing, autosave, approval, revision restore, curriculum suggestions, and AI-disabled study enhancements. Original and processed images are stored separately. Deterministic mocks are never presented as real recognition.
+
+Verified on instance A: the app used API 56001/database 56002, a synthetic private PNG was uploaded and previewed, consent-gated Tesseract.js recognition completed at 77% confidence, and editing/approval/revision/mobile/cross-account browser assertions passed. The synthetic accounts were cleaned. The new additive migration remains pending normal database review; live AI providers remain disabled and no remote database access or paid OCR activation was performed.

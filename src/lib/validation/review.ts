@@ -52,11 +52,12 @@ export const reviewSchema = z.object({
   builtInLessonIds: z.array(z.string().uuid()).optional(),
   builtInCoverageIds: z.array(z.string().uuid()).optional(),
   builtInModuleIds: z.array(z.string().uuid()).optional(),
+  smartNoteIds: z.array(z.string().uuid()).optional(),
   pdfPageStart: z.coerce.number().int().min(1).optional(),
   pdfPageEnd: z.coerce.number().int().min(1).optional(),
 }).superRefine((value, ctx) => {
   if (value.reviewMode === "custom" && value.subjectIds.length === 0
-    && !value.builtInLessonIds?.length && !value.builtInCoverageIds?.length && !value.builtInModuleIds?.length) {
+    && !value.builtInLessonIds?.length && !value.builtInCoverageIds?.length && !value.builtInModuleIds?.length && !value.smartNoteIds?.length) {
     ctx.addIssue({ code: "custom", path: ["subjectIds"], message: "Select at least one owned subject or built-in lesson." });
   }
   if (value.reviewMode === "prc_tos" && (!value.examBlueprintId || !value.tosSubjectIds?.length)) {
@@ -95,6 +96,7 @@ export function parseReviewFormData(formData: FormData) {
     builtInLessonIds: formData.getAll("builtInLessonId").map(String).filter(Boolean),
     builtInCoverageIds: formData.getAll("builtInCoverageId").map(String).filter(Boolean),
     builtInModuleIds: formData.getAll("builtInModuleId").map(String).filter(Boolean),
+    smartNoteIds: formData.getAll("smartNoteId").map(String).filter(Boolean),
     pdfPageStart: formData.get("pdfPageStart") || undefined,
     pdfPageEnd: formData.get("pdfPageEnd") || undefined,
   });

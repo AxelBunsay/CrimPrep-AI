@@ -517,7 +517,7 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   const { data: ownedSections } = await context.supabase.from("material_sections").select("id,material_id,topic_id,pdf_page_start,pdf_page_end").eq("owner_id", context.user.id);
   const { data: ownedTopics } = await context.supabase.from("topics").select("id,subject_id").eq("owner_id", context.user.id);
 
-  const hasBuiltInSelection = Boolean(parsed.data.builtInLessonIds?.length || parsed.data.builtInCoverageIds?.length || parsed.data.builtInModuleIds?.length);
+  const hasBuiltInSelection = Boolean(parsed.data.builtInLessonIds?.length || parsed.data.builtInCoverageIds?.length || parsed.data.builtInModuleIds?.length || parsed.data.smartNoteIds?.length);
   const coverage = hasBuiltInSelection
     ? { ok: true as const, selectedMaterials: [], selectedSections: [], selectedTopics: [] }
     : validateCoverage({
@@ -534,7 +534,7 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   const selectedSections = coverage.selectedSections ?? [];
   const selectedTopics = coverage.selectedTopics ?? [];
   const coverageParts = [`${parsed.data.subjectIds.length} subject(s)`];
-  if (hasBuiltInSelection) coverageParts.push(`${(parsed.data.builtInCoverageIds?.length ?? 0) + (parsed.data.builtInModuleIds?.length ?? 0) + (parsed.data.builtInLessonIds?.length ?? 0)} built-in selection(s)`);
+  if (hasBuiltInSelection) coverageParts.push(`${(parsed.data.builtInCoverageIds?.length ?? 0) + (parsed.data.builtInModuleIds?.length ?? 0) + (parsed.data.builtInLessonIds?.length ?? 0) + (parsed.data.smartNoteIds?.length ?? 0)} built-in selection(s)`);
   if (parsed.data.materialIds?.length) coverageParts.push(`${parsed.data.materialIds.length} book(s)`);
   if (parsed.data.sectionIds?.length) coverageParts.push(`${parsed.data.sectionIds.length} chapter(s)`);
   if (parsed.data.topicIds?.length) coverageParts.push(`${parsed.data.topicIds.length} topic(s)`);
@@ -622,6 +622,27 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
       }];
     });
     if (provenanceRows.length) await context.supabase.from("review_session_lesson_sources").insert(provenanceRows);
+  }
+  if (parsed.data.smartNoteIds?.length) {
+    const { data: notes } = await context.supabase.from("smart_notes")
+      .select("id,title,approved_text,status")
+      .in("id", parsed.data.smartNoteIds)
+      .eq("owner_id", context.user.id)
+      .eq("status", "approved");
+    for (const note of notes ?? []) {
+      const { data: revision } = await context.supabase.from("smart_note_revisions")
+        .select("id,version,text_snapshot")
+        .eq("note_id", note.id).eq("owner_id", context.user.id).eq("revision_type", "approved")
+        .order("version", { ascending: false }).limit(1).maybeSingle();
+      if (!revision) continue;
+      await context.supabase.from("review_session_smart_note_sources").insert({
+        owner_id: context.user.id,
+        review_session_id: session.id,
+        note_id: note.id,
+        revision_id: revision.id,
+        source_snapshot: { note_id: note.id, revision_id: revision.id, revision_version: revision.version, title: note.title, provenance: "approved-smart-note", approved_text_present: Boolean(revision.text_snapshot) },
+      });
+    }
   }
   revalidatePath("/review");
   return { error: "Review draft saved." };
