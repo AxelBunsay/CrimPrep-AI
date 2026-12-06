@@ -80,3 +80,11 @@ Batch A and B foundations are implemented. Real local OCR now uses Tesseract.js 
 Implemented Smart Notes completion includes private original/processed images, inline previews, camera/multiple uploads, compression, crop/rotation controls, duplicate detection, quality warnings, page reordering, per-page recognition/retry, transcription editing, autosave, approval, revision restore, curriculum suggestions, and AI-disabled study enhancements. Original and processed images are stored separately. Deterministic mocks are never presented as real recognition.
 
 Verified on instance A: the app used API 56001/database 56002, a synthetic private PNG was uploaded and previewed, consent-gated Tesseract.js recognition completed at 77% confidence, and editing/approval/revision/mobile/cross-account browser assertions passed. The synthetic accounts were cleaned. The new additive migration remains pending normal database review; live AI providers remain disabled and no remote database access or paid OCR activation was performed.
+
+## Phase 12.2D: Final integration and regression
+
+Instance-A integration checkpoint: baseline commit `d77e2b8559655dc96ef7e1aeb3c7362463367228` is verified. The catalog remains at 6 subjects, 37 coverage areas, 114 modules, 126 lessons, 608 knowledge checks, and 1,056 lesson-reference mappings.
+
+Vitest passed 184/184, public Playwright passed 7/7 applicable tests, Smart Notes authenticated local OCR/browser testing passed, the assessment browser suite passed 6/6, and rollback-only Phase 8 and Phase 9 SQL suites passed 16/16 and 19/19 checks. TypeScript, ESLint, and production build passed.
+
+Development checkpoint verdict: GO. Production verdict: NO-GO until independent academic/legal verification, real handwritten accuracy evidence, complete deep source/browser verification, external-AI verification, HEIC/scanned-PDF decisions, and Phase 11 release reconciliation are complete.

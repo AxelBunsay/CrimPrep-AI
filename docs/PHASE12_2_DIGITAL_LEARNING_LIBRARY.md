@@ -155,7 +155,7 @@ Source quality:
 Assessment integration:
 
 - Lesson source mappings exist for the catalog.
-- The current Review Studio does not expose built-in lessons as a source type or preserve them in review-session source mappings.
+- Review Studio now exposes built-in coverage, chapter, and lesson selections and preserves lesson/revision source mappings through `review_session_lesson_sources`.
 - `lesson-based practice` and automatic lesson-to-assessment generation are not implemented.
 
 ### 37-title inventory
