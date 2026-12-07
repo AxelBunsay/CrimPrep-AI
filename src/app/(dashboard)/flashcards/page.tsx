@@ -6,11 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
 import { FlashcardWorkspace } from "@/components/flashcards/flashcard-workspace";
 
-export default function FlashcardsPage() {
-  return <Suspense fallback={<main className="grid min-h-[calc(100vh-80px)] place-items-center"><p className="text-sm text-secondary">Loading flashcards...</p></main>}><FlashcardsContent /></Suspense>;
+export default function FlashcardsPage({searchParams}:{searchParams:Promise<{deck?:string}>}) {
+  return <Suspense fallback={<main className="grid min-h-[calc(100vh-80px)] place-items-center"><p className="text-sm text-secondary">Loading flashcards...</p></main>}><FlashcardsContent searchParams={searchParams}/></Suspense>;
 }
 
-async function FlashcardsContent() {
+async function FlashcardsContent({searchParams}:{searchParams:Promise<{deck?:string}>}) {
   await connection();
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
@@ -27,5 +27,6 @@ async function FlashcardsContent() {
     supabase.from("learning_lessons").select("id,title").eq("status","published").eq("verification_status","verified").order("title"),
     supabase.from("smart_notes").select("id,title").eq("owner_id",user.id).eq("status","approved").order("updated_at",{ascending:false}),
   ]);
-  return <AppShell fullName={fullName} email={user.email}><FlashcardWorkspace decks={decks ?? []} cards={cards ?? []} lessons={lessons ?? []} approvedNotes={approvedNotes ?? []} /></AppShell>;
+  const selected=(await searchParams).deck;const selectedDeckId=decks?.some(d=>d.id===selected)?selected:undefined;
+  return <AppShell fullName={fullName} email={user.email}><FlashcardWorkspace key={selectedDeckId??"default"} initialDeckId={selectedDeckId} decks={decks ?? []} cards={cards ?? []} lessons={lessons ?? []} approvedNotes={approvedNotes ?? []} /></AppShell>;
 }

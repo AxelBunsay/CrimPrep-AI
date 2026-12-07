@@ -161,5 +161,6 @@ export async function rateFlashcard(cardId: string, outcome: "again"|"hard"|"goo
   });
   revalidatePath("/flashcards");
   revalidatePath("/analytics");
+  revalidatePath("/adaptive");
   return { success: `Scheduled for ${intervals[nextIndex]} day${intervals[nextIndex] === 1 ? "" : "s"}.` };
 }

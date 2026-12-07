@@ -135,6 +135,7 @@ export async function submitAssessmentAttempt(formData: FormData): Promise<void>
   if (error || !data?.ok) redirect(`/assessments/${attempt.id}?submit_error=${encodeURIComponent(data?.error ?? "submit_failed")}`);
   const materialization = await materializePhase9Attempt(context.user.id, attempt.id);
   await createAssessmentRatingSnapshot(attempt.id);
+  revalidatePath("/adaptive");
   if (!materialization.ok && process.env.PLAYWRIGHT_TEST === "true") {
     console.error(`[Phase 9 materialization] ${materialization.error}`);
   }

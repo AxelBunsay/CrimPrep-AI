@@ -32,6 +32,7 @@ const navigation = [
   { label: "Practice Quizzes", href: "#", icon: ClipboardCheck, enabled: false },
   { label: "Mock Exams", href: "/mock-exams", icon: BarChart3, enabled: true },
   { label: "Question QA", href: "/question-quality", icon: ShieldCheck, enabled: true },
+  { label: "Adaptive Review", href: "/adaptive", icon: BrainCircuit, enabled: true },
   { label: "Flashcards", href: "/flashcards", icon: Flashlight, enabled: true },
   { label: "Mistake Review", href: "/mistakes", icon: BrainCircuit, enabled: true },
   { label: "Account Settings", href: "/settings", icon: Settings, enabled: true },

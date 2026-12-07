@@ -6,8 +6,8 @@ import { createApprovedNoteFlashcardDeck,createFlashcard,createFlashcardDeck,cre
 type Deck = { id:string;title:string;source_type:string;created_at:string };
 type Card = { id:string;deck_id:string;front:string;back:string;source_type:string;due_at:string;last_outcome:string|null;interval_index:number };
 
-export function FlashcardWorkspace({ decks,cards,lessons=[],approvedNotes=[] }: { decks:Deck[]; cards:Card[]; lessons?:Array<{id:string;title:string}>; approvedNotes?:Array<{id:string;title:string}> }) {
-  const [selectedDeckId,setSelectedDeckId]=useState(decks[0]?.id ?? "");
+export function FlashcardWorkspace({ decks,cards,lessons=[],approvedNotes=[],initialDeckId }: { decks:Deck[]; cards:Card[]; lessons?:Array<{id:string;title:string}>; approvedNotes?:Array<{id:string;title:string}>;initialDeckId?:string }) {
+  const [selectedDeckId,setSelectedDeckId]=useState(initialDeckId ?? decks[0]?.id ?? "");
   const [deckTitle,setDeckTitle]=useState("");
   const [front,setFront]=useState("");
   const [back,setBack]=useState("");

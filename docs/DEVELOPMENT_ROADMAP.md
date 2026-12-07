@@ -2,6 +2,8 @@
 
 ## Current status
 
+Phase 12.9 is implemented locally on `development`; final evidence is recorded in `PHASE12_9_ADAPTIVE_WEAKNESS_ANALYSIS_AND_TARGETED_REVIEW.md`. The local adaptive checkpoint is GO. Academic question-bank completion, full mock presets and release remain NO-GO. Earlier phase entries below retain their historical verification context.
+
 Phase 4–9 functionality is implemented and Phase 9 is complete on `development`. Phase 10 local hardening and QA passed the current automated suites. The Testing database’s Phase 10 migration mappings and security configuration are user-reported independent verification; no database changes were executed in this QA run. Phase 11 has not started.
 
 ## Phase 4: Foundation
@@ -162,7 +164,7 @@ Implemented on the existing assessment and weighted-rating engines: unique sourc
 
 The eligible bank contains 31 unique objective questions after source/revision checks and duplicate exclusion. The user approved the largest supported custom comprehensive exam for acceptance: 21 questions allocated 5/4/4/3/3/2. The 60/120/180 practice presets remain visible but unavailable, with per-subject shortages. Reviewed question-bank expansion is required before preset acceptance. No official examination lengths, difficulty judgments, or licensure predictions are claimed.
 
-Three additive migrations bring the synchronized local ledger to 41 versions. Full implementation, security controls, authenticated evidence, remaining limitations and final regression results are recorded in `PHASE12_7_COMPREHENSIVE_MOCK_BOARD_EXAMINATION.md`. Prior academic/regulatory, external-AI and production-release blockers remain open. Phase 12.8 continuation is recorded below; Phase 12.9 has not begun.
+Three additive migrations bring the synchronized local ledger to 41 versions. Full implementation, security controls, authenticated evidence, remaining limitations and final regression results are recorded in `PHASE12_7_COMPREHENSIVE_MOCK_BOARD_EXAMINATION.md`. Prior academic/regulatory, external-AI and production-release blockers remain open. Phase 12.8 continuation is recorded below; Phase 12.9 continuation is recorded below.
 
 ## Phase 12.8: Question quality assurance and bank expansion
 
@@ -172,6 +174,19 @@ The final 620 QA versions contain 442 awaiting academic review and 178 structura
 
 Five additive migrations bring the exact synchronized ledger to 46 versions. Instance A retains 126 lessons and 608 mappings. Verification passed: 228 unit tests (212 prior plus 16 new), authenticated synthetic QA/publication/examination/security acceptance, seven public browser regressions, lint, TypeScript, production build, and Git diff checks. Synthetic accounts, assignments, and fixture records were removed; existing accounts and security triggers remain intact. External AI remains disabled.
 
-**GO for the local QA workflow checkpoint; NO-GO for completed question-bank expansion or release.** Genuine academic review, target inventories, and authenticated acceptance of each supported real preset are still required. See `PHASE12_8_AI_QUESTION_QUALITY_ASSURANCE.md` for source provenance, inventories, security evidence, migration corrections, and limitations. Earlier release blockers remain open. Phase 12.9 has not begun.
+**GO for the local QA workflow checkpoint; NO-GO for completed question-bank expansion or release.** Genuine academic review, target inventories, and authenticated acceptance of each supported real preset are still required. See `PHASE12_8_AI_QUESTION_QUALITY_ASSURANCE.md` for source provenance, inventories, security evidence, migration corrections, and limitations. Earlier release blockers remain open. Phase 12.9 continuation is recorded below.
 
 Focused Phase 12.8 final acceptance passed Learning Mode, ordinary assessments, manual Smart Notes, flashcards, zero-bank guidance, historical snapshot compatibility, safe unfinished-attempt resume/expiry, failure-reason coverage, and reviewer pagination. Fixed a flashcard deck/card creation race and clarified empty-bank and unsupported-format states; added subject triage and stable reviewer pagination. Fifteen table digests match before/after, preserving existing data and QA history. No persisted mock/rating history existed at audit entry, so that compatibility path was verified with isolated private legacy fixtures. All synthetic records/assignments were removed. The checkpoint is GO for local technical acceptance; academic bank completion and preset/release acceptance remain NO-GO. Details and test evidence are in the final acceptance section of the Phase 12.8 report.
+
+
+## Phase 12.9: Adaptive weakness analysis and targeted review
+
+Implemented on the existing assessment, curriculum, mistake-retry, flashcard, private-note and study-plan architecture. One canonical, versioned model now supplies current practice classification and explainable priorities across subjects, coverage, competencies, Bloom levels and lessons. Finalized objective evidence is deduplicated by question identity; missing/pending/self-reported/synthetic evidence is distinguished, and repeated retries cannot inflate independent confidence. Historical assessment and weighted-rating snapshots remain intact.
+
+The Adaptive Review workspace provides resource recommendations, empty/shortage states and manageable seven-day plans with configurable time, selected study days, breaks, completion, postponement, preserved user changes and concurrent revision protection. Synthetic acceptance demonstrated priority **78.13 ? 43.13** after three correct targeted retries while retaining only three independent identities and limited confidence. No causal learning or licensure-success claim is made.
+
+Two additive migrations bring the exact local ledger to **48 versions**. The second supplies a narrow read grant required by the existing plan validation trigger; no applied migration was rewritten. All 13 preservation fingerprints match, including **126 lessons, 608 mappings, 620 candidates and all seven existing attempts**. QA remains 442 awaiting review / 178 structurally invalid, with zero reviewer assignments or eligible published questions. Synthetic acceptance accounts and resources were removed.
+
+Final verification: **251 unit tests**, **1 authenticated adaptive scenario**, **1 affected existing-learning regression**, **7 public browser tests**, database security assertions, lint, TypeScript, production build, migration synchronization and Git diff checks passed. Final selected runs have zero failed/skipped/unexecuted cases. The three real mock-preset acceptance configurations, live AI and remote/release verification remain unexecuted; unrelated historical suites were not repeated.
+
+**GO for the local Phase 12.9 development checkpoint; NO-GO for full presets, academic bank completion or release.** Educational validation of the heuristic model, reviewed unique content, inherited regulatory/release requirements and large-account scaling remain outstanding. See the Phase 12.9 report for formulas, thresholds, evidence architecture, security, actual tests, limitations and changed files. Phase 12.10 has not begun. No commit, push, merge or deployment was performed.

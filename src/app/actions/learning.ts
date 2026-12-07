@@ -41,6 +41,7 @@ export async function updateLessonProgress(input: z.infer<typeof progressSchema>
   const { error } = await supabase.from("user_lesson_progress").upsert(update, { onConflict: "owner_id,lesson_id" });
   if (error) return { error: "Could not save reading progress." };
   revalidatePath("/subjects");
+  revalidatePath("/adaptive");
   revalidatePath("/library");
   return { success: true };
 }
