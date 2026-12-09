@@ -1,3 +1,4 @@
+import "server-only";
 import { createWorker, OEM, PSM } from "tesseract.js";
 import path from "node:path";
 

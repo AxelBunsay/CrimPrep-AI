@@ -76,7 +76,7 @@ export async function practiceLessonSelection(lessonIds: string[]): Promise<{ er
   const supabase = await createClient();
   if (!user || !supabase) return { error: "Sign in before starting lesson practice." };
   const { data, error } = await supabase.rpc("create_lesson_selection_practice", { p_lesson_ids: parsed.data });
-  if (error) return { error: error.message };
+  if (error) return { error: "Could not prepare the lesson practice. Please try again." };
   if (data && typeof data === "object" && "ok" in data && !data.ok) return { error: String(data.error ?? "Could not create selection practice.") };
   if (data && typeof data === "object" && "sessionId" in data) {
     revalidatePath("/review");
@@ -138,7 +138,7 @@ export async function practiceLesson(lessonId: string): Promise<{ error?: string
     personal_notes: null,
     coverage_summary: `Built-in lesson • ${coverageTitle} • revision ${revision.version}`,
   }).select("id").single();
-  if (sessionError || !session) return { error: `Could not create the lesson practice session: ${sessionError?.message ?? "unknown database error"}` };
+  if (sessionError || !session) return { error: "Could not create the lesson practice session. Please try again." };
 
   const sourceSnapshot = {
     lesson_id: lesson.id,

@@ -44,7 +44,7 @@ export async function createMistakeRetry(attemptQuestionId: string) {
     personal_notes:null,
     coverage_summary:"Mistake recovery • original submitted attempt",
   }).select("id").single();
-  if(sessionError||!session) return { error:`Could not create a mistake retry: ${sessionError?.message ?? "unknown database error"}` };
+  if(sessionError||!session) return { error:"Could not create a mistake retry." };
   const fingerprint=`mistake:${parsed.data}`;
   const { data: job,error:jobError }=await trusted.from("ai_generation_jobs").insert({
     owner_id:user.id,
@@ -64,7 +64,7 @@ export async function createMistakeRetry(attemptQuestionId: string) {
   }).select("id").single();
   if(jobError||!job){
     await trusted.from("review_sessions").delete().eq("id",session.id).eq("owner_id",user.id);
-    return {error:`Could not prepare the retry question: ${jobError?.message ?? "unknown database error"}`};
+    return {error:"Could not prepare the retry question."};
   }
   const { data: generated,error:generatedError }=await trusted.from("generated_questions").insert({
     owner_id:user.id,
@@ -83,7 +83,7 @@ export async function createMistakeRetry(attemptQuestionId: string) {
   }).select("id").single();
   if(generatedError||!generated){
     await trusted.from("review_sessions").delete().eq("id",session.id).eq("owner_id",user.id);
-    return {error:`Could not copy the mistake question: ${generatedError?.message ?? "unknown database error"}`};
+    return {error:"Could not copy the mistake question."};
   }
   const { error:answerError }=await trusted.from("generated_question_answers").insert({
     owner_id:user.id,
@@ -92,7 +92,7 @@ export async function createMistakeRetry(attemptQuestionId: string) {
   });
   if(answerError){
     await trusted.from("review_sessions").delete().eq("id",session.id).eq("owner_id",user.id);
-    return {error:`Could not preserve the retry answer key: ${answerError?.message ?? "unknown database error"}`};
+    return {error:"Could not preserve the retry answer key."};
   }
   revalidatePath("/mistakes");
   revalidatePath("/review");

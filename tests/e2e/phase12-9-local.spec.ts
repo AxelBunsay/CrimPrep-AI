@@ -120,7 +120,7 @@ test("adaptive feedback, targeted review, safe planning and owner isolation", as
         await page.getByRole("textbox", { name: "Front", exact: true }).fill("Synthetic adaptive recall prompt");
         await page.getByRole("textbox", { name: "Back", exact: true }).fill("Synthetic adaptive recall answer");
         await page.getByRole("button", { name: "Add card", exact: true }).click();
-        await expect(page.getByRole("status")).toContainText("Flashcard saved");
+        await expect(page.getByText("Flashcard saved.", { exact: true })).toBeVisible();
         await expect(page.getByRole("button", { name: "Reveal answer", exact: true })).toBeVisible();
         await page.goto("/adaptive");
         await page.getByRole("link", { name: "Review due flashcards", exact: true }).first().click();
