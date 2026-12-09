@@ -2,6 +2,8 @@
 
 ## Current status
 
+Phase 12.9 is implemented locally on `development`; final evidence is recorded in `PHASE12_9_ADAPTIVE_WEAKNESS_ANALYSIS_AND_TARGETED_REVIEW.md`. The local adaptive checkpoint is GO. Academic question-bank completion, full mock presets and release remain NO-GO. Earlier phase entries below retain their historical verification context.
+
 Phase 4–9 functionality is implemented and Phase 9 is complete on `development`. Phase 10 local hardening and QA passed the current automated suites. The Testing database’s Phase 10 migration mappings and security configuration are user-reported independent verification; no database changes were executed in this QA run. Phase 11 has not started.
 
 ## Phase 4: Foundation
@@ -61,4 +63,156 @@ Remaining gates: account for the Free Plan leaked-password limitation, perform r
 
 ## Next phase
 
-Phase 11 is not started. Do not begin it until Phase 10 review/approval and an explicit scope are provided.
+Phase 11 is complete at the deployment-readiness checkpoint level but retains outstanding pre-production acceptance evidence and synthetic cleanup requirements.
+
+## Phase 12.1: Automatic PRC curriculum population
+
+The active PRC_LEC v1 blueprint contains the six official subject areas and weights: CLJ 20%, LEA 15%, CDI 20%, FS 15%, Criminology 20%, and CA 10%. The official advisory is verified; detailed competency descriptions remain limited until official documents are independently verified. AMICI methods are not represented as a copied proprietary syllabus.
+
+## Phase 12.2: Digital learning library foundation
+
+Local implementation populated. Additive catalog, lesson, revision, reference, progress, bookmark, and private-note tables are implemented. The Subjects page now exposes official subject cards and routes to a structured lesson reader. All 37 application-defined coverage areas now have modules and lessons in the local migration. The Phase 12.2 dataset remains limited to verified subject weights and must not be represented as a verified detailed PRC competency syllabus until official subtopic sources are available.
+
+Keep live AI disabled. Reading progress is separate from mastery. Complete the outstanding 31 coverage areas, local database verification, browser tests, and Phase 11 release evidence before production migration or deployment.
+
+## Phase 12.2E: Smart Notes and handwriting recognition
+
+Batch A and B foundations are implemented. Real local OCR now uses Tesseract.js 7.0.0 for English and Filipino text with server-side WebAssembly processing and explicit consent. A synthetic mixed-language academic handwriting sample was recognized locally at 76% reported confidence; substitutions and unreadable words remain editable and mock OCR remains test-only.
+
+Implemented Smart Notes completion includes private original/processed images, inline previews, camera/multiple uploads, compression, crop/rotation controls, duplicate detection, quality warnings, page reordering, per-page recognition/retry, transcription editing, autosave, approval, revision restore, curriculum suggestions, and AI-disabled study enhancements. Original and processed images are stored separately. Deterministic mocks are never presented as real recognition.
+
+Verified on instance A: the app used API 56001/database 56002, a synthetic private PNG was uploaded and previewed, consent-gated Tesseract.js recognition completed at 77% confidence, and editing/approval/revision/mobile/cross-account browser assertions passed. The synthetic accounts were cleaned. The new additive migration remains pending normal database review; live AI providers remain disabled and no remote database access or paid OCR activation was performed.
+
+## Phase 12.2D: Final integration and regression
+
+Instance-A integration checkpoint: baseline commit `d77e2b8559655dc96ef7e1aeb3c7362463367228` is verified. The catalog remains at 6 subjects, 37 coverage areas, 114 modules, 126 lessons, 608 knowledge checks, and 1,056 lesson-reference mappings.
+
+Vitest passed 184/184, public Playwright passed 7/7 applicable tests, Smart Notes authenticated local OCR/browser testing passed, the assessment browser suite passed 6/6, and rollback-only Phase 8 and Phase 9 SQL suites passed 16/16 and 19/19 checks. TypeScript, ESLint, and production build passed.
+
+Development checkpoint verdict: GO. Production verdict: NO-GO until independent academic/legal verification, real handwritten accuracy evidence, complete deep source/browser verification, external-AI verification, HEIC/scanned-PDF decisions, and Phase 11 release reconciliation are complete.
+
+## Phase 12.3: Enhanced PRC TOS and competencies
+
+Local implementation is prepared against instance A. The additive migration adds regulatory metadata, 37 application-defined competencies, 126 lesson mappings, competency review provenance, assessment snapshot fields, and objective competency evidence.
+
+Verified baseline: `9c077732b8c47c274bf74831ce5daa4a762e1d79`.
+
+Phase 12.3A regulatory reconciliation: Resolution No. 02 s. 2024 and its six subject annex PDFs, Resolution No. 06 s. 2025, and Resolution No. 07 s. 2025 are text-verified from official primary documents. The reconciliation records 37 verified official top-level TOS topics, 37 application-defined competencies, 126 application lesson mappings, 126 verified lesson mappings, and 112 official competency-source links.
+
+Authenticated PRC Coverage/Review Studio competency selection passed. A lesson-practice assessment flow created objective competency evidence for answered and unanswered questions. Synthetic accounts and drafts were cleaned.
+
+Remaining gates: exact publication/effective-date confirmation for Resolution 06, subtopic-level practice-outcome reconciliation, real competency test allocation evidence, external-AI verification, and Phase 11/production release reconciliation. Live external AI remains disabled.
+
+## Phase 12.4: Bloom and PQF integration
+
+Implemented locally with 6 Bloom levels, 3 PQF domain records, 504 objective mappings, 608 knowledge-check mappings, 222 suggested competency-PQF mappings, Review Studio cognitive filters, assessment snapshot fields, and owner-scoped cognitive evidence.
+
+The classifications are deterministic suggestions, not verified academic judgments. PQF Level 6 detailed descriptors remain pending an accessible official primary table. Live AI remains disabled.
+
+## Phase 12.4A: PQF regulatory reconciliation
+
+The RA 10968 baseline domain summaries remain separate from 2026 revision-pending records. PRC and TESDA 2026 announcements confirm revised PQF Levels 6 to 8 and Level Alignment Matrix work, but do not publish complete descriptor text or a governing resolution/effective-date instrument. PSA Level 6 content was inaccessible. Existing 504 objective mappings, 608 knowledge-check mappings, 222 suggested competency-PQF mappings, 16 unclassified objectives, and assessment evidence remain unchanged.
+
+## Phase 12.4A: PQF regulatory reconciliation
+
+The RA 10968 baseline is retained separately from 2026 revision-pending records. PRC and TESDA 2026 announcements confirm revised Levels 6 to 8 and Level Alignment Matrix work, but neither supplied source publishes complete governing resolution text or exact Level 6 descriptors. Existing 504 objective mappings, 608 knowledge-check mappings, 222 suggested competency-PQF mappings, and assessment snapshots remain unchanged.
+
+## Phase 12.3A: Official regulatory source reconciliation
+
+Official primary documents linked from the PRC Criminology professional page were downloaded and text-extracted. Resolution 02 s. 2024, Resolution 06 s. 2025, Resolution 07 s. 2025, and six subject TOS annexes are now source-recorded. Instance A contains 37 verified official top-level competencies, 37 application-defined competencies, 126 official and 126 application lesson mappings, and 112 verified competency-source links.
+
+Unresolved: exact Resolution 06 publication/effective date, subtopic and practice-outcome verification beyond top-level TOS topics, real competency-level exam allocation evidence, external-AI verification, and production/Phase 11 release reconciliation.
+
+## Phase 12.5: Enhanced review modes and flashcards
+
+Implemented locally: eight review-strategy presets, shared question-selection filtering, owner-private flashcard decks/cards/history, reveal/rating scheduling, mistake-review routing, protected answer-key disclosure after finalization, and server-side retry session creation.
+
+Verified: 200 Vitest tests passed, production build passed, the authenticated Flashcard/Mistake/strategy browser flow passed, and public auth browser tests passed 6/6. Remaining: complete real historical-mistake retry evidence, source-specific flashcard creation UI coverage, full timed expiration browser verification, and mixed-source/live-AI generation validation.
+
+Phase 12.5A targeted closure:
+
+- Mistake retry now creates a separate pre-authored retry session and preserves original assessment snapshots.
+- Flashcard manual and source-derived deck creation passed browser verification.
+- Mixed lesson and approved-Smart-Note source draft provenance passed.
+- Natural 1-minute Exam Mode expiration passed and redirected to submitted results.
+- Public auth browser suite passed 6/6 in isolation.
+- Synthetic acceptance accounts and flashcard data were cleaned.
+- Remaining: historical retry end-to-end result verification, uploaded-material/live-AI mixed generation, and full review-strategy distribution/shortage evidence.
+
+## Phase 12.6: Weighted examination rating recovery (incomplete)
+
+Recovery is in progress and remains **NO-GO**. The implementation, regulatory sources, confirmed defects, local migration-history mismatch, and outstanding verification are recorded in `docs/PHASE12_6_WEIGHTED_EXAMINATION_RATINGS.md`. Earlier release blockers remain open.
+
+Phase 12.6A continuation: local policy/snapshot guards and rating-history UI have been added. Instance A's unrecorded Phase 12 migration history remains unreconciled and requires per-statement evidence plus explicit approval before repair. See the Phase 12.6 document for the matrix, test results, and outstanding blockers. Earlier release blockers remain open.
+
+Phase 12.6B local acceptance: the normal server passed complete six-subject, pending-essay, concurrent snapshot and rollback-only policy-revision checks. Migration reconciliation remains blocked: Phase 12.2E has an identified missing processing-job column, and the remaining unrecorded migrations require full equivalence review and approval before any history repair. Details and the proposed additive SQL are in the Phase 12.6 report. Prior release blockers remain open.
+
+Phase 12.6C: a user-authorized disposable reference database replayed all 37 repository migrations and was removed after comparison. Instance A retains an unrecorded Phase 12 migration history, one missing Smart Notes column, additional Smart Notes schema, and curriculum/revision/mapping differences. No instance-A correction or history repair was performed. See `docs/PHASE12_6C_DATABASE_RECONCILIATION.md` for the matrix, evidence and conditional plan; the checkpoint remains NO-GO and earlier blockers remain open.
+
+Phase 12.6D: the user selected 114 distinct lessons for clean installs and preservation of all 126 existing instance-A lessons. A tested additive Smart Notes reconciliation migration and an exact, approval-dependent 23-version ledger adoption plan are documented in `docs/PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md`. The disposable reference was removed; no correction or history repair was executed on instance A. Legacy duplicate mapping rows and version differences remain preserved, and prior release blockers remain open.
+
+Phase 12.6D approved execution stopped before any instance-A change: encrypted DB and Storage archives were created outside Git, but isolated PostgreSQL restoration failed while creating the `ensure_rls` event trigger because of a superuser/function-owner restriction. The temporary restore database was removed, services resumed, and the 14-entry ledger and 126/608 inventory remained unchanged. The archives were decrypted successfully but have not passed restore verification. See `docs/PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md`; do not execute repair or corrective SQL until a revised restore procedure succeeds.
+
+
+## Phase 12.6D final reconciliation (supersedes the earlier stopped attempt)
+
+The approved isolated restore retry passed database, Storage and security equivalence verification, then completed the historical adoption and additive correction. The Phase 12.7 baseline contains all 38 reconciled migration versions. The earlier stopped-at-restore notes above are retained as execution history; see `PHASE12_6D_CANONICAL_DATABASE_RECONCILIATION.md` for final evidence.
+
+## Phase 12.7: Comprehensive Mock Board Examination
+
+Implemented on the existing assessment and weighted-rating engines: unique source-backed question selection, deterministic weighted allocation, immutable configuration and policy provenance, comprehensive/subject/custom setup, shortage reporting, save/resume/navigation/flags, server-enforced deadlines, results and mistake groups, comparable history and recurrence observations. Instance A retains 126 lessons and 608 knowledge-check mappings; no seed records were deleted.
+
+The eligible bank contains 31 unique objective questions after source/revision checks and duplicate exclusion. The user approved the largest supported custom comprehensive exam for acceptance: 21 questions allocated 5/4/4/3/3/2. The 60/120/180 practice presets remain visible but unavailable, with per-subject shortages. Reviewed question-bank expansion is required before preset acceptance. No official examination lengths, difficulty judgments, or licensure predictions are claimed.
+
+Three additive migrations bring the synchronized local ledger to 41 versions. Full implementation, security controls, authenticated evidence, remaining limitations and final regression results are recorded in `PHASE12_7_COMPREHENSIVE_MOCK_BOARD_EXAMINATION.md`. Prior academic/regulatory, external-AI and production-release blockers remain open. Phase 12.8 continuation is recorded below; Phase 12.9 continuation is recorded below.
+
+## Phase 12.8: Question quality assurance and bank expansion
+
+Implemented locally: record-level eligibility audit, deterministic validation/provider boundary, exact and conservative lexical duplicate checks, immutable question versions, guarded review states and history, least-privilege reviewer assignments, protected reviewer UI, source/difficulty metadata, and publication-gated mock selection. All 608 legacy mappings were preserved and imported for review; 12 original assistant-authored drafts with checked source passages were added across six subjects. Source checks and synthetic approvals are not genuine academic verification.
+
+The final 620 QA versions contain 442 awaiting academic review and 178 structural failures. No real reviewer is assigned; no real question is approved or published. The former 31 eligible identities remain recovery candidates, but the new explicit academic approval requirement makes the current real eligible inventory zero. All 60/120/180 presets remain visible and unavailable. Minimum shortages are 36/36/36/27/27/18 for the 180-question practice target; full preset acceptance is outstanding.
+
+Five additive migrations bring the exact synchronized ledger to 46 versions. Instance A retains 126 lessons and 608 mappings. Verification passed: 228 unit tests (212 prior plus 16 new), authenticated synthetic QA/publication/examination/security acceptance, seven public browser regressions, lint, TypeScript, production build, and Git diff checks. Synthetic accounts, assignments, and fixture records were removed; existing accounts and security triggers remain intact. External AI remains disabled.
+
+**GO for the local QA workflow checkpoint; NO-GO for completed question-bank expansion or release.** Genuine academic review, target inventories, and authenticated acceptance of each supported real preset are still required. See `PHASE12_8_AI_QUESTION_QUALITY_ASSURANCE.md` for source provenance, inventories, security evidence, migration corrections, and limitations. Earlier release blockers remain open. Phase 12.9 continuation is recorded below.
+
+Focused Phase 12.8 final acceptance passed Learning Mode, ordinary assessments, manual Smart Notes, flashcards, zero-bank guidance, historical snapshot compatibility, safe unfinished-attempt resume/expiry, failure-reason coverage, and reviewer pagination. Fixed a flashcard deck/card creation race and clarified empty-bank and unsupported-format states; added subject triage and stable reviewer pagination. Fifteen table digests match before/after, preserving existing data and QA history. No persisted mock/rating history existed at audit entry, so that compatibility path was verified with isolated private legacy fixtures. All synthetic records/assignments were removed. The checkpoint is GO for local technical acceptance; academic bank completion and preset/release acceptance remain NO-GO. Details and test evidence are in the final acceptance section of the Phase 12.8 report.
+
+
+## Phase 12.9: Adaptive weakness analysis and targeted review
+
+Implemented on the existing assessment, curriculum, mistake-retry, flashcard, private-note and study-plan architecture. One canonical, versioned model now supplies current practice classification and explainable priorities across subjects, coverage, competencies, Bloom levels and lessons. Finalized objective evidence is deduplicated by question identity; missing/pending/self-reported/synthetic evidence is distinguished, and repeated retries cannot inflate independent confidence. Historical assessment and weighted-rating snapshots remain intact.
+
+The Adaptive Review workspace provides resource recommendations, empty/shortage states and manageable seven-day plans with configurable time, selected study days, breaks, completion, postponement, preserved user changes and concurrent revision protection. Synthetic acceptance demonstrated priority **78.13 ? 43.13** after three correct targeted retries while retaining only three independent identities and limited confidence. No causal learning or licensure-success claim is made.
+
+Two additive migrations bring the exact local ledger to **48 versions**. The second supplies a narrow read grant required by the existing plan validation trigger; no applied migration was rewritten. All 13 preservation fingerprints match, including **126 lessons, 608 mappings, 620 candidates and all seven existing attempts**. QA remains 442 awaiting review / 178 structurally invalid, with zero reviewer assignments or eligible published questions. Synthetic acceptance accounts and resources were removed.
+
+Final verification: **251 unit tests**, **1 authenticated adaptive scenario**, **1 affected existing-learning regression**, **7 public browser tests**, database security assertions, lint, TypeScript, production build, migration synchronization and Git diff checks passed. Final selected runs have zero failed/skipped/unexecuted cases. The three real mock-preset acceptance configurations, live AI and remote/release verification remain unexecuted; unrelated historical suites were not repeated.
+
+**GO for the local Phase 12.9 development checkpoint; NO-GO for full presets, academic bank completion or release.** Educational validation of the heuristic model, reviewed unique content, inherited regulatory/release requirements and large-account scaling remain outstanding. See the Phase 12.9 report for formulas, thresholds, evidence architecture, security, actual tests, limitations and changed files. Phase 12.10 has not begun. No commit, push, merge or deployment was performed.
+
+## Phase 12.10: Dependency modernization and security hardening
+
+Recovered and continued from the existing development worktree at Phase 12.9 commit `ee8b17ea9113ea11ee61fd079be8a968e36adcd7`. Next.js/eslint-config-next advanced to 16.5.0, Tailwind/Turbopack to 4.3.5, Lucide to 1.88.0, and shadcn to 4.24.1. The full 251-test suite, lint, TypeScript and production build pass. npm audit reports zero known vulnerabilities; registry signature checks pass. Python pip was updated to 26.3 and pip-audit reports no findings. Authentication cookie refresh, private caching, security headers, Smart Notes ownership/error responses, server-only OCR and PDF cleanup were hardened.
+
+Instance A was restored and verified: 48 synchronized migration entries, 126 lessons, 608 mappings, 620 QA candidates and seven preserved existing attempts. Authenticated browser acceptance passed Phase 12.8 QA/examination scenarios (3 tests), Phase 12.9 Adaptive Review (1 test), and local Smart Notes/OCR (1 test); public browser regression passed 7 tests with 15 local-only suites skipped in that configuration. Five of the 15 gated cases passed separately; ten older phase-specific cases remain unrun. Database assertions passed, and RLS/function/table-access fingerprints match across the acceptance run. The earlier saved policy-catalog digest differs from the current catalog and remains unexplained, despite passing current RLS checks.
+
+Production build: 17.51 seconds versus 18.48 second baseline; emitted JavaScript totals 1,822,660 raw / 563,515 gzip bytes across 37 chunks versus 1,819,880 / 558,658 across 35 baseline chunks. ESLint passes with four pre-existing unused-symbol warnings in the unrelated modernization hook. Phase 12.10A recovered the policy fingerprint SQL and confirmed all 100 current policy names match the 100 migration CREATE names. Historical policy rows were not saved, so expressions, roles, commands, and modes cannot be exactly compared against the prior digest. Current RLS and authenticated isolation checks pass; before/after acceptance fingerprints match. The official Node.js high-severity update scheduled for Dec. 9 remains unpublished, and Next.js announced a Dec. 15 release for eight high, one medium and one low severity issues. **GO for local development; NO-GO for production release** pending an authoritative historical policy baseline and review of both releases. See `PHASE12_10_DEPENDENCY_MODERNIZATION.md`. OCR language cache files are excluded through local Git metadata, without deletion; `.vscode/settings.json` remains untouched. No database or schema change, commit, push, merge, or deployment was made.
+
+## Phase 12.11: Final system integration and comprehensive acceptance
+
+The current instance-A development checkpoint is **GO**; fresh full-stack acceptance and production remain **NO-GO**. The 48 migration files exactly match both instance A and an independently replayed disposable PostgreSQL database. The clean replay has 6 subjects, 37 coverage areas, 114 unique lessons, and 536 knowledge-check mappings. Instance A retains 126 lessons, 608 mappings, 620 QA candidates, and all 7 existing attempts (5 submitted, 2 in progress).
+
+The exact Phase 12.10A policy hash mismatch was rechecked against the authorized A database and repository replay. Current A and fresh each have 100 individually compared policy rows; their complete row serialization matches and the established digest is `5a6a128ae481fb3678b473d707f46df7`. The previously reported `7a5f5565b395730a551a8eb71d0353ed` value was not reproducible; its historical cause remains unknown because no row-level catalog or connection provenance was retained. No policy changes were made. `ensure_rls` remains enabled; its trigger/function are postgres-owned and the function remains security-definer with fixed `pg_catalog` search path.
+
+Vitest passed 251/251, TypeScript passed, lint passed with four existing warnings in the separate modernization hook, production build passed in 20.06 seconds, npm audit found zero vulnerabilities, and registry signature/attestation checks passed. The public browser run passed 7/7. Eight individually rerun Phase 12.3–12.6 browser scenarios passed. Two legacy Phase 12.7 mock fixtures could not execute past their assumption of 31 approved questions; the current bank is correctly empty until genuine academic approval, so no synthetic exam content was enabled. Prior passing Phase 12.8, 12.9 and Smart Notes/OCR evidence was reused rather than repeated.
+
+The isolated PostgreSQL replay and schema checks passed, but `supabase start` did not expose a fresh API/Auth/Storage endpoint; clean-stack HTTP verification remains open. Node.js 26.14.0 is the latest listed compatible build, while the scheduled December 9 security release remains unpublished. Next.js 16.5.x security fixes are scheduled for December 15. Production release remains NO-GO pending those patches, fresh-stack HTTP acceptance, genuine review-ready mock-exam content/preset acceptance, and inherited Phase 11 release evidence. Full evidence is in `PHASE12_11_FINAL_SYSTEM_INTEGRATION.md`, `FINAL_SYSTEM_ACCEPTANCE_REPORT.md`, and `RELEASE_READINESS_CHECKLIST.md`. No application schema change, commit, push, merge, or deployment occurred.
+
+### Phase 12.11A final acceptance closure (supersedes the preceding incomplete fresh-stack status)
+
+The required isolated fresh API/Auth/Storage/application paths now pass acceptance. Core service endpoints returned HTTP 200; browser acceptance passed app registration/login, private Storage with cross-account denial, and a Learning Mode lesson session. The full optional stack was not started because of the local Docker memory ceiling; Edge Runtime, Vector, Logflare, Studio, Supavisor, Postgres Meta, Realtime and Imgproxy were excluded. The six b8e1 containers (including local Inbucket) are stopped and retained; the database volume and the two scratch project folders remain. The original service-level startup error could not be proven because those failed service containers/logs were not retained; evidence points to aggregate memory pressure. Running all optional services requires additional available Docker memory.
+
+Three isolated Phase 12.7 browser tests passed 60/120/180 capacity, PRC-weighted allocations, submission/scoring, player, offline recovery, concurrent finalization and rating history. Fixtures used only owner-scoped synthetic content/reviewer rows in b8e1 and were fully removed. They prove technical capacity, not academic readiness. Instance A remains at 48 migrations, 100 matching policy definitions, 126 lessons, 608 mappings, 620 QA candidates and seven preserved attempts. Its real mock bank remains empty pending genuine academic review.
+
+The Node.js December 9 security patch is still announced as forthcoming, and the Next.js 16.5.x patch remains scheduled for December 15. Local instance-A development and independent required-path acceptance are **GO**; technical mock capacity is **GO**; academic readiness and production are **NO-GO**. See the Phase 12.11A closure in the integration, final acceptance and release checklist reports for full test evidence, root-cause limits, exact temporary-resource inventory and manual cleanup instructions. No application schema change, commit, push, merge or deployment occurred.

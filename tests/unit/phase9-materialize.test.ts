@@ -11,7 +11,7 @@ type QueryResult = {
   error: { message: string } | null;
 };
 
-function createClient(snapshotError: QueryResult["error"] = null) {
+function createClient(snapshotError: QueryResult["error"] = null, adaptiveError: QueryResult["error"] = null) {
   const calls: string[] = [];
   const savedSnapshots: Array<{
     subject_key: string;
@@ -93,6 +93,12 @@ function createClient(snapshotError: QueryResult["error"] = null) {
     },
     async rpc(name: string) {
       calls.push(`rpc:${name}`);
+      if (name === "read_adaptive_bundle" && adaptiveError) return {data:null, error:adaptiveError};
+      if (name === "read_adaptive_bundle") return {data: {
+        asOf: "2026-12-04T11:00:00.000Z", syntheticOwner: false,
+        events: questions.map((q, i) => ({id:q.id, attemptId:"attempt-1", identity:q.generated_question_id, revisionIds:[], at:events[i].occurred_at, outcome:"incorrect", subjectId:null, coverageId:null, competencyId:null, bloomId:null, lessonIds:[], synthetic:false, mode:"learning", source:"regular_assessment"})),
+        subjects:[], coverage:[], competencies:[], blooms:[], lessons:[], flashcards:[], notes:[], plan:null,
+      }, error:null};
       return { data: { ok: true }, error: null };
     },
   };
@@ -100,12 +106,12 @@ function createClient(snapshotError: QueryResult["error"] = null) {
   return { calls, client, savedSnapshots };
 }
 
-describe("materializePhase9Attempt Smart Review ordering", () => {
+describe("materializePhase9Attempt canonical snapshot compatibility", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("refreshes Smart Review after mastery snapshots are persisted", async () => {
+  it("persists canonical distinct evidence without classifying a single attempt as weakness", async () => {
     const { calls, client, savedSnapshots } = createClient();
     vi.mocked(createTrustedServerClient).mockReturnValue(client as never);
 
@@ -113,16 +119,16 @@ describe("materializePhase9Attempt Smart Review ordering", () => {
 
     expect(result).toMatchObject({ ok: true, attempted: 5, correct: 0 });
     expect(savedSnapshots).toContainEqual(expect.objectContaining({
-      subject_key: "custom:Phase11 first qualifying subject",
-      status: "low",
+      subject_key: "overall",
+      status: "insufficient",
       attempted_count: 5,
     }));
     expect(calls.indexOf("upsert:mastery_snapshots")).toBeGreaterThanOrEqual(0);
-    expect(calls.indexOf("rpc:refresh_phase9_smart_review"))
+    expect(calls.indexOf("upsert:difficulty_preferences"))
       .toBeGreaterThan(calls.indexOf("upsert:mastery_snapshots"));
   });
 
-  it("does not refresh Smart Review when mastery snapshot persistence fails", async () => {
+  it("does not update preferences when mastery snapshot persistence fails", async () => {
     const { calls, client } = createClient({ message: "write failed" });
     vi.mocked(createTrustedServerClient).mockReturnValue(client as never);
 
@@ -130,6 +136,14 @@ describe("materializePhase9Attempt Smart Review ordering", () => {
 
     expect(result).toEqual({ ok: false, error: "mastery_snapshot_save_failed:write failed" });
     expect(calls).toContain("upsert:mastery_snapshots");
-    expect(calls).not.toContain("rpc:refresh_phase9_smart_review");
+    expect(calls).not.toContain("upsert:difficulty_preferences");
   });
+  it("fails closed without a fabricated snapshot when canonical evidence is unavailable", async () => {
+    const { client, calls } = createClient(null, {message:"unavailable"});
+    vi.mocked(createTrustedServerClient).mockReturnValue(client as never);
+    expect(await materializePhase9Attempt("owner-1", "attempt-1")).toEqual({ok:false,error:"adaptive_evidence_unavailable"});
+    expect(calls).not.toContain("upsert:mastery_snapshots");
+    expect(calls).not.toContain("upsert:difficulty_preferences");
+  });
+
 });

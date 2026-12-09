@@ -34,8 +34,11 @@ export const sectionSchema = z.object({
 export const reviewSchema = z.object({
   title: z.string().trim().min(2).max(120),
   reviewMode: z.enum(["custom", "prc_tos"]).default("custom"),
+  reviewStrategy: z.enum(["quick_quiz","subject_review","competency_review","cognitive_review","mistake_review","flashcard_review","mixed_review","timed_practice"]).default("mixed_review"),
+  quickQuizCount: z.coerce.number().int().refine((value)=>[5,10,15,20].includes(value)).optional(),
   examBlueprintId: z.string().uuid().optional(),
   tosSubjectIds: z.array(z.string().uuid()).optional(),
+  tosCompetencyIds: z.array(z.string().uuid()).optional(),
   format: z.enum(["quiz", "essay", "mixed"]),
   objectiveTypes: z.array(z.enum(["multiple_choice", "true_false", "identification", "multiple_response", "conceptual", "situational"])).max(6),
   objectiveCount: z.coerce.number().int().min(0).max(200),
@@ -49,11 +52,17 @@ export const reviewSchema = z.object({
   materialIds: z.array(z.string().uuid()).optional(),
   sectionIds: z.array(z.string().uuid()).optional(),
   topicIds: z.array(z.string().uuid()).optional(),
+  builtInLessonIds: z.array(z.string().uuid()).optional(),
+  builtInCoverageIds: z.array(z.string().uuid()).optional(),
+  builtInModuleIds: z.array(z.string().uuid()).optional(),
+  smartNoteIds: z.array(z.string().uuid()).optional(),
+  bloomLevelIds: z.array(z.string().uuid()).optional(),
   pdfPageStart: z.coerce.number().int().min(1).optional(),
   pdfPageEnd: z.coerce.number().int().min(1).optional(),
 }).superRefine((value, ctx) => {
-  if (value.reviewMode === "custom" && value.subjectIds.length === 0) {
-    ctx.addIssue({ code: "custom", path: ["subjectIds"], message: "Select at least one owned subject." });
+  if (value.reviewMode === "custom" && value.subjectIds.length === 0
+    && !value.builtInLessonIds?.length && !value.builtInCoverageIds?.length && !value.builtInModuleIds?.length && !value.smartNoteIds?.length) {
+    ctx.addIssue({ code: "custom", path: ["subjectIds"], message: "Select at least one owned subject or built-in lesson." });
   }
   if (value.reviewMode === "prc_tos" && (!value.examBlueprintId || !value.tosSubjectIds?.length)) {
     ctx.addIssue({ code: "custom", path: ["tosSubjectIds"], message: "Select a published blueprint and at least one official subject area." });
@@ -73,8 +82,11 @@ export function parseReviewFormData(formData: FormData) {
   return reviewSchema.safeParse({
     title: formData.get("title"),
     reviewMode: formData.get("reviewMode") || "custom",
+    reviewStrategy: formData.get("reviewStrategy") || "mixed_review",
+    quickQuizCount: formData.get("quickQuizCount") || undefined,
     examBlueprintId: formData.get("examBlueprintId") || undefined,
     tosSubjectIds: formData.getAll("tosSubjectId").map(String).filter(Boolean),
+    tosCompetencyIds: formData.getAll("tosCompetencyId").map(String).filter(Boolean),
     format,
     objectiveTypes: format === "essay" ? [] : formData.getAll("objectiveType"),
     objectiveCount: format === "essay" ? 0 : formData.get("objectiveCount") ?? 0,
@@ -88,6 +100,11 @@ export function parseReviewFormData(formData: FormData) {
     materialIds: formData.getAll("materialId").map(String).filter(Boolean),
     sectionIds: formData.getAll("sectionId").map(String).filter(Boolean),
     topicIds: formData.getAll("topicId").map(String).filter(Boolean),
+    builtInLessonIds: formData.getAll("builtInLessonId").map(String).filter(Boolean),
+    builtInCoverageIds: formData.getAll("builtInCoverageId").map(String).filter(Boolean),
+    builtInModuleIds: formData.getAll("builtInModuleId").map(String).filter(Boolean),
+    smartNoteIds: formData.getAll("smartNoteId").map(String).filter(Boolean),
+    bloomLevelIds: formData.getAll("bloomLevelId").map(String).filter(Boolean),
     pdfPageStart: formData.get("pdfPageStart") || undefined,
     pdfPageEnd: formData.get("pdfPageEnd") || undefined,
   });
