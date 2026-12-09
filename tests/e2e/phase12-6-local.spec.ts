@@ -175,7 +175,7 @@ test("six-subject assessment records correct, incorrect, unanswered and pending 
       commit;`);
     await page.goto("/login");
     await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password", {exact:true}).fill(password);
+    await page.locator('input[name="password"]').first().fill(password);
     await page.getByRole("button", {name:"Sign in"}).click();
     await page.waitForURL(/\/dashboard/);
     await page.goto(`/review/${sessionId}`);
@@ -228,7 +228,11 @@ test("six-subject assessment records correct, incorrect, unanswered and pending 
     await expect(page.getByText(/pending or failed essays excluded/).first()).toBeVisible();
     await expect(page.getByText(`${Number(snap.data!.overall_rating).toFixed(2)}% simulated rating`).first()).toBeVisible();
     const initialSnapshot = JSON.stringify(snap.data);
-    const manifestPath = process.env.PHASE126_NORMAL_SERVER === "true" ? ".next/dev/server/server-reference-manifest.json" : ".next-phase7/dev/server/server-reference-manifest.json";
+    const manifestPath = process.env.PHASE126_PRODUCTION_SERVER === "true"
+      ? ".next/server/server-reference-manifest.json"
+      : process.env.PHASE126_NORMAL_SERVER === "true"
+        ? ".next/dev/server/server-reference-manifest.json"
+        : ".next-phase7/dev/server/server-reference-manifest.json";
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {node: Record<string, {exportedName?: string}>};
     const actionId = Object.entries(manifest.node).find(([, item]) => item.exportedName === "createAssessmentRatingSnapshot")?.[0];
     if (!actionId) throw new Error("Snapshot action is not registered");

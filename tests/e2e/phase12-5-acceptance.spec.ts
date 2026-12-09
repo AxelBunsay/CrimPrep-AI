@@ -13,10 +13,12 @@ test.describe("Phase 12.5 targeted functional acceptance",()=>{
  test("mistake recovery, flashcards, mixed draft, and natural exam expiration",async({browser})=>{
   const admin=createClient(supabaseUrl,serviceRoleKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const ownerEmail=`phase125-accept-${Date.now()}@example.test`;
+  const otherEmail=`phase125-other-${Date.now()}@example.test`;
   const password="Phase125Accept!123";
   const {data:created,error:createError}=await admin.auth.admin.createUser({email:ownerEmail,password,email_confirm:true,user_metadata:{full_name:"Phase 12.5 Acceptance"}});
   if(createError||!created.user) throw createError??new Error("Could not create acceptance owner.");
   const ownerId=created.user.id;
+  let otherOwnerId:string|undefined;
   const owner=createClient(supabaseUrl,publishableKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const signIn=await owner.auth.signInWithPassword({email:ownerEmail,password});
   if(signIn.error)throw signIn.error;
@@ -157,17 +159,31 @@ test.describe("Phase 12.5 targeted functional acceptance",()=>{
    const pageB=await contextB.newPage();
    await pageB.goto("/register");
    await pageB.getByLabel("Full name").fill("Phase 12.5 Other");
-   await pageB.getByLabel("Email address").fill(`phase125-other-${Date.now()}@example.test`);
+   await pageB.getByLabel("Email address").fill(otherEmail);
    await pageB.getByLabel("Password",{exact:true}).fill(password);
    await pageB.getByLabel("Confirm password").fill(password);
    await pageB.getByRole("button",{name:"Create account"}).click();
    await pageB.waitForURL(/\/dashboard/);
+   const listed=await admin.auth.admin.listUsers({page:1,perPage:1000});
+   if(listed.error)throw listed.error;
+   otherOwnerId=listed.data.users.find((user)=>user.email===otherEmail)?.id;
+   if(!otherOwnerId)throw new Error("Could not identify the synthetic cross-account fixture for cleanup.");
    await pageB.goto("/flashcards");
    await expect(pageB.getByText("Acceptance Manual Deck",{exact:true})).toHaveCount(0);
    await contextB.close();
    await context.close();
   }finally{
-   await admin.auth.admin.deleteUser(ownerId);
+   try{
+    if(!otherOwnerId){
+     const listed=await admin.auth.admin.listUsers({page:1,perPage:1000});
+     if(listed.error)throw listed.error;
+     otherOwnerId=listed.data.users.find((user)=>user.email===otherEmail)?.id;
+    }
+    if(otherOwnerId){const removedOther=await admin.auth.admin.deleteUser(otherOwnerId);if(removedOther.error)throw removedOther.error;}
+   }finally{
+    const removedOwner=await admin.auth.admin.deleteUser(ownerId);
+    if(removedOwner.error)throw removedOwner.error;
+   }
   }
  });
 
