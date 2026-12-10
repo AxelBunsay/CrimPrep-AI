@@ -53,7 +53,6 @@ async function LessonContent({ params }: { params: Promise<{ subjectCode: string
         lesson={lesson}
         references={references}
         subjectCode={route.subjectCode}
-        coverageSlug={route.coverageSlug}
         previousHref={previous ? `/library/${route.subjectCode}/${route.coverageSlug}/${previous.slug}` : undefined}
         nextHref={next ? `/library/${route.subjectCode}/${route.coverageSlug}/${next.slug}` : undefined}
         initiallyBookmarked={Boolean(bookmarkResult.data)}

@@ -42,7 +42,7 @@ async function Content({ searchParams }: {
     const overall = a.analyses.find(r => r.kind === "overall")!;
     const recommendations = [...activities].sort((x, y) => y.score - x.score || x.key.localeCompare(y.key)).slice(0, 8);
     const live = b.items.filter(i => i.status !== "superseded" && (i.scheduled_on >= today || ["planned", "postponed"].includes(i.status))), history = b.items.filter(i => i.status === "completed" || i.scheduled_on < today);
-    return <AppShell fullName={user.user_metadata.full_name || "Reviewer"} email={user.email}><main className="mx-auto grid max-w-7xl gap-6 p-5">
+    return <AppShell fullName={user.user_metadata.full_name || "Reviewer"} email={user.email}><main className="mx-auto grid w-full min-w-0 max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 p-5">
  <header><h1 className="text-3xl font-semibold">Adaptive Review</h1><p className="mt-2 text-secondary">Choose a manageable next step from your practice evidence. Missing data is not a weakness, and missed study days carry no penalty.</p><p className="text-sm text-secondary">Observed practice, not an official PRC grade, calibrated mastery estimate, or prediction of examination success.</p></header>
  {b.syntheticOwner && <p role="status" className="rounded border border-warning p-3">Synthetic test workspace. These calculations verify software behavior and are excluded from real mastery claims.</p>}
  {params.error && <p role="alert">{params.error === "stale_plan" ? "Your plan changed in another request. Refresh before trying again." : "The request could not be completed. Check your available days, daily time limit and activity details, then refresh."}</p>}{params.saved && <p role="status">Review plan updated.</p>}

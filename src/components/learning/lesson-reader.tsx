@@ -10,7 +10,7 @@ import { practiceLesson, saveLessonNote, toggleLessonBookmark, updateLessonProgr
  type KnowledgeCheck = { type: string; prompt: string; options?: string[]; answer: string; explanation: string };
  type Reference = { reference_code: string; title: string; source_url: string | null; citation_label: string };
 
-export function LessonReader({ lesson, references, subjectCode, coverageSlug, previousHref, nextHref, initiallyBookmarked, initialNote, objectiveCognitiveMappings = [], knowledgeCheckMappings = [], pqfMappings = [] }: {
+export function LessonReader({ lesson, references, subjectCode, previousHref, nextHref, initiallyBookmarked, initialNote, objectiveCognitiveMappings = [], knowledgeCheckMappings = [], pqfMappings = [] }: {
   lesson: {
     id: string;
     title: string;
@@ -25,7 +25,6 @@ export function LessonReader({ lesson, references, subjectCode, coverageSlug, pr
   };
   references: Reference[];
   subjectCode: string;
-  coverageSlug: string;
   previousHref?: string;
   nextHref?: string;
   initiallyBookmarked: boolean;
@@ -73,7 +72,7 @@ export function LessonReader({ lesson, references, subjectCode, coverageSlug, pr
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/library/${subjectCode}/${coverageSlug}`} className="text-sm font-semibold text-highlight underline underline-offset-4">Back to coverage</Link>
+        <Link href={`/library/${subjectCode}`} className="text-sm font-semibold text-highlight underline underline-offset-4">Back to subject coverage</Link>
         <div className="flex items-center gap-2">
           <label className="flex h-10 items-center gap-2 rounded-md border border-border px-3 text-xs text-secondary"><Type size={15} /><span className="sr-only">Reading text size</span><select value={textSize} onChange={(event) => setTextSize(event.target.value)} className="bg-card text-primary outline-none"><option value="sm">Small</option><option value="base">Normal</option><option value="lg">Large</option></select></label>
           <button type="button" onClick={bookmark} className={`grid size-10 place-items-center rounded-md border ${bookmarked ? "border-highlight bg-highlight/10 text-highlight" : "border-border text-secondary"}`} aria-label={bookmarked ? "Remove bookmark" : "Bookmark lesson"}><Bookmark size={17} fill={bookmarked ? "currentColor" : "none"} /></button>
