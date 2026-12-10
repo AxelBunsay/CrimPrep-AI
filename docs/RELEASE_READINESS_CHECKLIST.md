@@ -60,3 +60,24 @@
 - **Production release:** NO-GO until compatible runtime/framework security patches, post-patch verification, academic content readiness and Phase 11 production evidence pass.
 
 Do not reset a database, touch instance B/default Supabase, enable an AI provider, or release/deploy as part of this checklist without separate authorization.
+
+## Phase 13.4 security reconciliation - 10 December 2026
+
+This section supersedes earlier checklist statements that current exact policy equivalence was unconfirmed. It does not resolve the provenance of the older MD5 value.
+
+- [x] Per-user Node.js 26.15.0 / npm 11.21.3 verified. No system PATH or unrelated runtime changes.
+- [x] `npm ci` from the existing lockfile; npm full and production audits: 0 findings; signature audit: 683 signatures and 212 attestations verified.
+- [x] All 100 A/replay policy records compared by exact canonical fields and individual SHA-256; 3 stable reads; 0 missing/added/modified. Canonical hash on both: `7985000bf5f02393066501288cb3fbaa5218e1b981db7b0ddab0862d99e92427`.
+- [x] Instance-A read-only inventory: 48 migrations, 100 policies, 126 lessons, 608 mappings, 620 candidates, 7 attempts.
+- [x] Isolated replay RLS/function/answer-key/Storage assertions passed.
+- [x] Vitest 258/258; TypeScript; lint (0 errors, 4 existing warnings); production build; public Playwright 7 passed.
+- [ ] Historical MD5 `5a6a128ae481fb3678b473d707f46df7` remains unexplained. Current legacy query yields `7a5f5565b395730a551a8eb71d0353ed` on both targets. Search-path settings change the legacy representation; historical session provenance is unavailable. See `DATABASE_SECURITY_VERIFICATION.md`.
+- [ ] Install the published compatible Next.js 16.5.x security patch after the official 15 December release; rerun full regression/security tests.
+- [ ] Replace EOL ESLint 9 only when the locked Next ESLint plugin peer ranges support a current compatible version; do not force the upgrade.
+- [ ] Reissue the disposable b8e1 test key through local configuration before future authenticated testing; it appeared in tool output during a blocked attempt and was not used or written to Git.
+- [ ] Phase 13.4 authenticated browser test was not repeated; 18 gated tests remain skipped in the public-only suite. Reuse prior authenticated evidence only for unchanged workflows.
+
+### Phase 13.4 decisions
+
+- **Local security verification:** GO for continued development; exact A/replay policy equivalence and data inventory passed. Historical MD5 provenance and EOL lint tooling remain limitations.
+- **Production release:** NO-GO pending the Next.js patch and post-patch acceptance, compatible lint tooling, genuine academic approval/content, and inherited Phase 11 release gates.
