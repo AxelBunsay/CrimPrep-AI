@@ -1,6 +1,7 @@
 # Release Readiness Checklist
 
-**As of 9 December 2026 (Asia/Manila)**  
+**As of 10 December 2026 (Asia/Manila)**
+
 **Current release verdict: NO-GO**
 
 ## Verified locally
@@ -13,12 +14,16 @@
 - [x] ESLint passed with 0 errors; 4 previously existing unused-symbol warnings documented.
 - [x] Production build passed; 31 generated pages/routes; 20.06-second wall time.
 - [x] Public browser suite: 7/7 passed.
-- [x] Current instance-A database security assertions passed without persistent changes.
+- [x] Prior instance-A database security assertions passed without persistent changes; Phase 13.3 made read-only catalog/count checks only.
 - [x] All 48 migration files match instance-A and independent fresh PostgreSQL ledgers.
-- [x] Current policy catalog compared row by row against fresh replay; 100 definitions equal.
+- [x] Phase 12.11 recorded a prior 100-row policy-catalog comparison against fresh replay; that historical result is retained, while the Phase 13.3 aggregate-hash discrepancy means current exact equivalence is unconfirmed.
 - [x] Instance A preserved: 126 lessons, 608 mappings, 620 QA candidates, 7 existing attempts.
 - [x] AI remains disabled; synthetic users, reviewer assignments, QA versions, approvals, and published test questions are absent.
 - [x] Current mock-exam unavailable gate remains active with zero approved/published questions.
+- [x] Phase 13.3 read-only academic inventory: 620 candidates, 442 review-required, 178 unsupported-format failures, zero approved/published; see `PHASE13_3_ACADEMIC_CONTENT_VERIFICATION.md`.
+- [x] PRC Resolution 02 (s. 2024), all six official Annex A TOS documents, and the Criminology-specific Resolution 06 (s. 2025) amendment reviewed; app-to-TOS mapping gaps are documented and remain a human curriculum-review requirement.
+- [x] Academic reviewer assignment remains unassigned; no synthetic or genuine approval was introduced.
+- [ ] Reconcile the exact RLS fingerprint discrepancy before claiming current policy-row equivalence: the documented query returned `7a5f5565b395730a551a8eb71d0353ed` in the Phase 13.3 read-only check, while the Phase 12.11 report says it returned `5a6a128ae481fb3678b473d707f46df7`. The policy count remains 100; Phase 13.3 did not compare policy rows or change policies.
 - [x] Independent disposable API/Auth/Storage and app HTTP acceptance passed; stack used only on ports 57021/57022 and stopped afterward.
 - [x] Fresh registration/login, owner-only Learning Mode records, private Smart Notes Storage, and cross-account denial passed.
 - [x] Three isolated Phase 12.7 browser tests passed with 180 owner-scoped synthetic fixture questions: 60/120/180 allocation and scoring, player, offline recovery, concurrent submission, snapshot protection, and history.
@@ -34,16 +39,24 @@
 
 ## Security releases to track
 
-- [ ] Recheck the official [Node.js release index](https://nodejs.org/dist/index.json) and [9 December 2026 security notice](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases). The official notice still described the scheduled HIGH-severity fix as forthcoming; Node 26.14.0 was the latest listed 26.x version and no compatible December patch was available at the 9 December check.
+- [ ] Upgrade the local/runtime image to compatible Node.js **26.15.0** (published 9 December as a HIGH-severity security release) and npm **11.21.3**. The current workstation reports Node 26.9.0 / npm 11.19.1, below the package's declared `node >=26.14.0 <27` and `npm >=11.21.3 <12` requirements. Re-run clean installation, tests and production build under the supported toolchain. See the official [Node.js 26.15.0 release](https://nodejs.org/en/blog/release/v26.15.0) and [December security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
 - [ ] On or after 15 December, review the official [Next.js December security notice](https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026), install the compatible 16.5.x security patch, and run the full regression/build/security suite. The announced patch covers eight high, one medium, and one low Next.js issues; details were not yet published at this checkpoint.
 - [ ] Re-run dependency audits and signature verification after either runtime/framework update.
 
+## Phase 13.3 academic content checkpoint
+
+- **Technical content inventory and preparation:** GO for the read-only audited catalogue and documented review queue; no safely supportable question correction was produced.
+- **Genuine academic readiness:** NO-GO. The official TOS crosswalk needs qualified review, 442 versions need genuine review, 178 need a reviewer disposition/revision, and no question is approved or eligible.
+- **Mock presets:** unavailable. Current subject-weighted shortages equal the full 60/120/180 target; do not count review-ready candidates as exam inventory.
+- **Learning Library:** all 126 lesson records are structurally complete and their 608 mappings are linked; academic accuracy, currency, and source-to-claim verification remain human-review work.
+- **Fresh security/runtime sign-off:** NO-GO until the recorded RLS hash discrepancy is reconciled, then verification is repeated under the declared Node/npm baseline.
+
 ## Final decisions
 
-- **Local development on existing instance A:** GO; its real mock bank remains unavailable pending academic review.
+- **Local development on existing instance A:** prior application acceptance remains documented; current exact RLS equivalence and supported runtime are **NO-GO for fresh security/release sign-off** pending reconciliation and re-verification. The read-only content inventory completed; its real mock bank remains unavailable pending academic review.
 - **Independent fresh install:** GO for required core API/Auth/Storage/app acceptance. Optional services were excluded due host resource limits; containers and volume are retained in stopped state.
 - **Mock examination technical capacity:** GO for disposable synthetic 60/120/180 testing; no shared content was enabled.
-- **Academic content readiness:** NO-GO until a real reviewer approves enough unique questions.
-- **Production release:** NO-GO until compatible published security patches, post-patch verification, academic content readiness and Phase 11 production evidence pass.
+- **Academic content readiness:** NO-GO until a real reviewer approves enough unique questions against the current PRC TOS.
+- **Production release:** NO-GO until compatible runtime/framework security patches, post-patch verification, academic content readiness and Phase 11 production evidence pass.
 
 Do not reset a database, touch instance B/default Supabase, enable an AI provider, or release/deploy as part of this checklist without separate authorization.
