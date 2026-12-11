@@ -63,3 +63,22 @@ The Phase 12.6D record documents a successful encrypted database and Storage bac
 ## Monitoring and operational limits
 
 Use platform/Supabase health and structured application logs, but redact learner/content fields. Alert on auth failures, Server Action error rates, RLS violations, Storage errors, DB saturation/connection pressure, latency and backup age. Configure rate limits at both the platform edge and application/database layer. Run regular dependency/security review, secret rotation and restore drills. Do not assume Supabase database backup coverage includes files or that a passing local build proves production capacity.
+## Phase 13.6 release checkpoint — 11 December 2026
+
+The current development branch is at baseline `95d35b9`. A clean locked installation and deterministic regression pass locally, but do not use this as production approval. Node 26.15.0 is patched for the 9 December Node.js advisory. Next.js 16.5.0's announced 15 December 16.5.x security release is still pending; recheck the official release, apply its published compatible patch, and repeat tests, audits, lint, build, RLS checks, and authenticated browser acceptance before any production decision. ESLint 9.39.5 is EOL; replace only with a maintained version compatible with the selected Next.js ESLint config.
+
+Keep `AI_ENABLED=false` and `AI_EXTERNAL_REQUESTS_ENABLED=false`. A local Groq credential is configured but was not read or used; do not infer provider acceptance from mocked unit tests. No live provider request was made. Keep all learner content and candidate questions out of provider requests until there is separately approved privacy/legal review, current terms, spend limit and token/dollar accounting, and a tested authenticated consent flow.
+
+### Disposable b8e1 operator recovery
+
+At this checkpoint, the database container `supabase_db_crimprep-p1211-b8e1` is running/healthy, but the old local project configuration directory at `%LOCALAPPDATA%\Temp\crimprep-phase1211-independent-b8e1` is missing and the Supabase CLI command is not installed. REST, Auth, Storage, Kong, and Inbucket containers are retained and stopped; API port 57021 is closed. The previously exposed test credential remains unverified and must not be reused.
+
+1. Restore the original **b8e1 project configuration only** from its approved local backup. Verify its project ID is `crimprep-p1211-b8e1`, API port 57021, database port 57022, and Docker context is local. Do not initialize a replacement project, run migrations, reset the database, or remove the volume.
+2. Use the supported local key/JWT rotation workflow for this existing disposable project to revoke the exposed credential and materialize replacement test-only values in its private local configuration. Do not copy values into chat, command history, Git, logs, screenshots, or the instance-A `.env.local`. Do not run commands that print existing secrets to the console.
+3. Through a local script that reads keys from a protected secret input, verify the old credential is rejected and the replacement reaches only `http://127.0.0.1:57021`. Report only the redacted HTTP status and rotation completion; neither key is needed in the acceptance report.
+4. After rotation is verified, start only the existing required b8e1 REST, Auth, Storage, and Kong containers. Keep Inbucket stopped unless an email workflow specifically requires it. Wait for healthy checks and verify API/Auth/Storage health before opening the test app configured exclusively for b8e1.
+5. Run the gated browser cases with synthetic learners/reviewers and synthetic question fixtures only. Remove only the exact test-created records after verifying their IDs and owner scope. Never transfer synthetic approval or publication to instance A.
+
+If no supported local key/JWT rotation procedure is available for the restored project, stop before starting API/Auth/Storage/Kong and ask the Supabase environment owner to supply the supported method. Do not change container environment manually or weaken security to get tests running.
+
+Production remains NO-GO pending the Next.js patch and post-patch verification, authenticated acceptance, genuine academic review and weighted question inventory, fresh database plus Storage recovery evidence, production secret ownership, monitoring/rollback and all inherited release gates. Detailed matrix: [Phase 13.6 final acceptance](./PHASE13_6_FINAL_SYSTEM_ACCEPTANCE.md).
