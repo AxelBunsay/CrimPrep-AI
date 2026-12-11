@@ -17,11 +17,13 @@ class MockProvider implements AiProvider {
 
 const configuration: AiConfiguration = {
   enabled: true,
+  externalRequestsEnabled: false,
   freeOnly: true,
   primaryProvider: "groq",
   primaryModel: "openai/gpt-oss-20b",
   fallbackProviders: [],
   requestTimeoutMs: 100,
+  maxOutputTokens: 6000,
   appQuotaPerHour: 20,
   userQuotaPerHour: 5,
 };

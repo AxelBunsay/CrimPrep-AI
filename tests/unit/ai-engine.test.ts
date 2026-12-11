@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 import { generatedReviewSchema } from "../../src/lib/ai/schemas";
 import { AiProviderError, VerifiedDisabledProvider } from "../../src/lib/ai/provider-adapters";
 import { completeWithFallback, containsPromptInjection, validateSourceReferences } from "../../src/lib/ai/engine";
+import { getAiConfiguration, getExternalAiConfigurationIssue } from "../../src/lib/ai/provider";
 import type { AiProvider, AiResponse } from "../../src/lib/ai/provider";
+import { buildBoundedPrompt } from "../../src/lib/ai/prompt";
 
 const configuration = {
   enabled: true,
+  externalRequestsEnabled: false,
   freeOnly: true,
   primaryProvider: "groq" as const,
   primaryModel: "openai/gpt-oss-20b",
   fallbackProviders: [],
   requestTimeoutMs: 3000,
+  maxOutputTokens: 6000,
   appQuotaPerHour: 20,
   userQuotaPerHour: 5,
 };
@@ -106,6 +110,32 @@ describe("AI engine safeguards", () => {
     expect(calls).toBe(1);
   });
 
+  it("moves to a fallback provider after a rate limit without retrying the limited provider", async () => {
+    let limitedCalls = 0;
+    const limited = new MockProvider("test-rate-limited-phase13-5", [async () => {
+      limitedCalls += 1;
+      throw new AiProviderError("Rate limited. Retry-After: 300", "rate_limit");
+    }, async () => { limitedCalls += 1; return { content: "{}", provider: "limited", model: "mock" }; }]);
+    const fallback = new MockProvider("test-fallback-phase13-5", [async () => ({ content: "{}", provider: "fallback", model: "mock" })]);
+    const response = await completeWithFallback(configuration, { messages: [{ role: "user", content: "test" }] }, [limited, fallback]);
+    expect(limitedCalls).toBe(1);
+    expect(response.provider).toBe("fallback");
+  });
+
+  it("enforces the configured maximum output token count for provider calls", async () => {
+    let receivedMaxTokens = 0;
+    const provider: AiProvider = {
+      name: "test-token-limit",
+      isConfigured: () => true,
+      async complete(request) {
+        receivedMaxTokens = request.maxTokens ?? 0;
+        return { content: "{}", provider: "test", model: "mock" };
+      },
+    };
+    await completeWithFallback({ ...configuration, maxOutputTokens: 32 }, { messages: [{ role: "user", content: "test" }], maxTokens: 6000 }, [provider]);
+    expect(receivedMaxTokens).toBe(32);
+  });
+
   it("uses separate source fingerprints to isolate cached generations", async () => {
     const cryptoDigest = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
     expect(await cryptoDigest("source-a")).not.toBe(await cryptoDigest("source-b"));
@@ -123,12 +153,46 @@ describe("AI engine safeguards", () => {
   });
 
   it("prevents an unlisted model from being routed in free-only mode", async () => {
-    const paidModelConfiguration = { ...configuration, primaryModel: "provider/premium-paid-model" };
-    await expect(completeWithFallback(paidModelConfiguration, { messages: [{ role: "user", content: "test" }] })).rejects.toThrow(/allowlist|available/);
+    const paidModelConfiguration = { ...configuration, enabled: true, externalRequestsEnabled: true, primaryProvider: "groq" as const, primaryModel: "provider/premium-paid-model", groqApiKey: "synthetic" };
+    await expect(completeWithFallback(paidModelConfiguration, { messages: [{ role: "user", content: "test" }] })).rejects.toThrow(/no-cost/);
   });
 
   it("keeps unverified providers disabled", () => {
     const cloudflare = new VerifiedDisabledProvider("cloudflare", "Not verified");
     expect(cloudflare.isConfigured()).toBe(false);
+  });
+
+  it("keeps external requests behind two default-off switches and blocks paid Groq catalog entries", () => {
+    const parsed = getAiConfiguration({ AI_ENABLED: "false", AI_EXTERNAL_REQUESTS_ENABLED: "false" });
+    expect(parsed.enabled).toBe(false);
+    expect(parsed.externalRequestsEnabled).toBe(false);
+    expect(parsed.freeOnly).toBe(true);
+    expect(getExternalAiConfigurationIssue({
+      ...configuration,
+      enabled: true,
+      externalRequestsEnabled: true,
+      groqApiKey: "synthetic-secret-placeholder",
+      primaryModel: "openai/gpt-oss-20b",
+    })).toMatch(/no-cost/);
+    expect(() => getAiConfiguration({ AI_ENABLED: "yes" })).toThrow(/AI_ENABLED/);
+    expect(() => getAiConfiguration({ AI_FALLBACK_PROVIDERS: "unknown" })).toThrow();
+  });
+
+  it("keeps prompt JSON valid within its character budget and returns only supplied source IDs", () => {
+    const prompt = buildBoundedPrompt({
+      objectiveCount: 1,
+      personalNotes: "A sensitive note 🧑‍⚖️ ".repeat(100),
+      sourceChunks: [{ id: "chunk-a", page: 4, content: `Source material “quoted text” 🧑‍⚖️ ${"lawful procedure ".repeat(300)}` }],
+    }, 800);
+    expect(prompt).not.toBeNull();
+    expect(prompt!.characterCount).toBeLessThanOrEqual(800);
+    expect(prompt!.truncated).toBe(true);
+    expect(prompt!.sourceChunkIds).toEqual(["chunk-a"]);
+    expect(JSON.parse(prompt!.content).sourceChunks[0].id).toBe("chunk-a");
+    expect(JSON.parse(prompt!.content).sourceChunks[0].content.endsWith("\uD83E")).toBe(false);
+  });
+
+  it("rejects requests that cannot fit the minimum structured source payload", () => {
+    expect(buildBoundedPrompt({ sourceChunks: [{ id: "x", page: null, content: "short" }] }, 256)).toBeNull();
   });
 });

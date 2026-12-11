@@ -6,6 +6,8 @@ import { completeWithFallback, containsPromptInjectionInSources, validateSourceR
 import { generatedReviewSchema } from "@/lib/ai/schemas";
 import { AiProviderError } from "@/lib/ai/provider-adapters";
 import { getAiConfiguration, type AiConfiguration, type AiProvider } from "@/lib/ai/provider";
+import { getAiGenerationBlockReason, hasExternalAiConsent } from "@/lib/ai/authorization";
+import { buildBoundedPrompt } from "@/lib/ai/prompt";
 import { isPhase7MockGenerationAllowed } from "@/lib/ai/test-mock-gate";
 import { toPublicEssayPayload, toPublicObjectivePayload } from "@/lib/ai/public-payload";
 import { parseReviewFormData } from "@/lib/validation/review";
@@ -290,7 +292,9 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
   if ("error" in context) return { error: context.error };
   const configuration = getAiConfiguration();
   const useTestMock = isPhase7MockGenerationAllowed();
-  if (!configuration.enabled && !useTestMock) return { error: "AI generation is disabled. Save this TOS coverage as a draft instead." };
+  const externalDataConsent = hasExternalAiConsent(formData.get("externalAiConsent"));
+  const generationBlockReason = getAiGenerationBlockReason(configuration, useTestMock, externalDataConsent);
+  if (generationBlockReason) return { error: `${generationBlockReason} Save this TOS coverage as a draft instead.` };
   const trusted = createTrustedServerClient();
   if (!trusted) return { error: "Trusted server configuration is unavailable." };
   const requestConfiguration: AiConfiguration = useTestMock ? { ...configuration, enabled: true } : configuration;
@@ -307,9 +311,31 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
   const groups = allSourceGroups.filter((group) => group.allocation.allocatedObjectiveCount + group.allocation.allocatedEssayCount > 0);
   const allChunks = groups.flatMap((group) => group.chunks);
   const personalNotes = (parsed.data.personalNotes ?? "").trim().slice(0, 5000);
+  const providerPersonalNotes = externalDataConsent && !useTestMock ? personalNotes : "";
   if (containsPromptInjectionInSources(personalNotes, allChunks.map((chunk) => chunk.content))) {
     return { error: "Instruction-like text was found in the selected material. Remove it before generating practice questions." };
   }
+  const boundedPrompts = new Map<string, ReturnType<typeof buildBoundedPrompt>>();
+  for (const group of groups) {
+    const objectiveTarget = group.allocation.allocatedObjectiveCount;
+    const essayTarget = group.allocation.allocatedEssayCount;
+    const bounded = buildBoundedPrompt({
+      format: objectiveTarget > 0 && essayTarget > 0 ? "mixed" : objectiveTarget > 0 ? "quiz" : "essay",
+      objectiveCount: objectiveTarget,
+      essayCount: essayTarget,
+      objectiveTypes: parsed.data.objectiveTypes,
+      difficulty: parsed.data.difficulty,
+      language: parsed.data.language,
+      blueprint: { code: blueprint.blueprint_code, version: blueprint.version },
+      subjectArea: { code: group.subject.subject_code, name: group.subject.official_name, officialWeightPercentage: group.subject.weight_percentage },
+      verifiedCompetencies: group.competencies,
+      sourceChunks: group.chunks.map((chunk) => ({ id: chunk.id, page: chunk.pdf_page_start, content: chunk.content })),
+      personalNotes: providerPersonalNotes,
+    });
+    if (!bounded) return { error: `Selected ${group.subject.official_name} sources exceed the safe AI input limit. Narrow the source selection and try again.` };
+    boundedPrompts.set(group.subject.id, bounded);
+  }
+  const boundedSourceChunkIds = [...new Set([...boundedPrompts.values()].flatMap((prompt) => prompt?.sourceChunkIds ?? []))];
 
   const { sourceFingerprint, configurationFingerprint } = await createTosFingerprints({
     blueprintId: blueprint.id,
@@ -435,7 +461,7 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
     p_language: parsed.data.language,
     p_source_fingerprint: sourceFingerprint,
     p_configuration_fingerprint: configurationFingerprint,
-    p_allowed_source_chunk_ids: allChunks.map((chunk) => chunk.id),
+    p_allowed_source_chunk_ids: boundedSourceChunkIds,
     p_duplicate_request_key: duplicateRequestKey,
   });
   if (jobError || !jobId) {
@@ -468,27 +494,11 @@ export async function generateTosReview(_state: TosReviewActionState, formData: 
     for (const group of groups) {
       const objectiveTarget = group.allocation.allocatedObjectiveCount;
       const essayTarget = group.allocation.allocatedEssayCount;
-      const subjectChunks = group.chunks.map((chunk) => ({
-        id: chunk.id,
-        page: chunk.pdf_page_start,
-        content: chunk.content,
-      }));
-      const prompt = JSON.stringify({
-        format: objectiveTarget > 0 && essayTarget > 0 ? "mixed" : objectiveTarget > 0 ? "quiz" : "essay",
-        objectiveCount: objectiveTarget,
-        essayCount: essayTarget,
-        objectiveTypes: parsed.data.objectiveTypes,
-        difficulty: parsed.data.difficulty,
-        language: parsed.data.language,
-        blueprint: { code: blueprint.blueprint_code, version: blueprint.version },
-        subjectArea: { code: group.subject.subject_code, name: group.subject.official_name, officialWeightPercentage: group.subject.weight_percentage },
-        verifiedCompetencies: group.competencies,
-        sourceChunks: subjectChunks,
-        personalNotes,
-      }).slice(0, 16000);
-      const allowedChunkIds = new Set(subjectChunks.map((chunk) => chunk.id));
+      const boundedPrompt = boundedPrompts.get(group.subject.id);
+      if (!boundedPrompt) throw new AiProviderError("A validated source prompt is unavailable.", "configuration");
+      const allowedChunkIds = new Set(boundedPrompt.sourceChunkIds);
       const response = await completeWithFallback(requestConfiguration, {
-        messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+        messages: [{ role: "system", content: system }, { role: "user", content: boundedPrompt.content }],
         temperature: 0.2,
         maxTokens: 6000,
       }, providers, async (attemptId, provider, model, outcome) => {

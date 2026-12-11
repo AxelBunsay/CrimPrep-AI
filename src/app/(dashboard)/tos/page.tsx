@@ -27,8 +27,8 @@ async function TosCoverageContent() {
 
   return (
     <AppShell fullName={fullName} email={user.email}>
-      <main className="min-h-[calc(100vh-80px)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="mx-auto max-w-295">
+      <main className="min-h-[calc(100vh-80px)] w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto w-full min-w-0 max-w-295">
           <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-highlight">Study coverage</p>
@@ -57,7 +57,7 @@ async function TosCoverageContent() {
                   <div><h2 id="subject-coverage-heading" className="text-base font-semibold text-primary">Subject coverage</h2><p className="mt-1 text-xs text-secondary">Weights total 100%; materials are counted only when mapped by you to that area.</p></div>
                   <Link href="/review" className="text-sm font-semibold text-highlight underline underline-offset-4">Create TOS Review</Link>
                 </div>
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-border">
                   <table className="w-full min-w-180 border-collapse text-left text-sm">
                     <thead className="bg-card text-xs uppercase text-secondary"><tr><th className="px-4 py-3">Official subject</th><th className="px-4 py-3">Weight</th><th className="px-4 py-3">Ready mapped materials</th><th className="px-4 py-3">Verified competency maps</th><th className="px-4 py-3">Practice questions</th><th className="px-4 py-3">Coverage</th></tr></thead>
                     <tbody className="divide-y divide-border">

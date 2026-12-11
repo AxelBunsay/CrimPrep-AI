@@ -1,5 +1,5 @@
 import { AiProviderError, GroqProvider, VerifiedDisabledProvider } from "./provider-adapters";
-import type { AiProvider, AiRequest, AiResponse, AiConfiguration } from "./provider";
+import { getExternalAiConfigurationIssue, VERIFIED_NO_COST_GROQ_MODELS, type AiProvider, type AiRequest, type AiResponse, type AiConfiguration } from "./provider";
 
 const breakerOpenUntil = new Map<string, number>();
 
@@ -11,20 +11,15 @@ export function openProviderCircuit(providerName: string, ms = 60_000) {
   breakerOpenUntil.set(providerName, Date.now() + ms);
 }
 
-const FREE_ONLY_GROQ_MODELS = new Set([
-  "openai/gpt-oss-20b",
-  "openai/gpt-oss-120b",
-  "qwen/qwen3.8-27b",
-]);
-
 export function buildProviders(configuration: AiConfiguration): AiProvider[] {
-  if (!configuration.enabled) return [];
+  if (!configuration.enabled || !configuration.externalRequestsEnabled) return [];
+  if (getExternalAiConfigurationIssue(configuration)) return [];
 
   const allNames = [configuration.primaryProvider, ...configuration.fallbackProviders].filter((value, index, array): value is NonNullable<typeof value> => Boolean(value) && array.indexOf(value) === index);
   return allNames.map((name) => {
     if (name === "groq") {
       const model = configuration.primaryProvider === "groq" ? configuration.primaryModel ?? "" : "";
-      if (configuration.freeOnly && !FREE_ONLY_GROQ_MODELS.has(model)) return new VerifiedDisabledProvider("groq", "The configured Groq model is not on the verified free-only allowlist.");
+      if (!configuration.freeOnly || !VERIFIED_NO_COST_GROQ_MODELS.has(model)) return new VerifiedDisabledProvider("groq", "No Groq model is currently approved for no-cost requests.");
       return new GroqProvider(configuration.groqApiKey, model);
     }
     if (name === "cloudflare") return new VerifiedDisabledProvider("cloudflare", "Cloudflare model identifiers and free-only privacy terms have not been verified.");
@@ -55,8 +50,13 @@ function sleep(ms: number) {
 
 export async function completeWithFallback(configuration: AiConfiguration, request: AiRequest, providerOverride?: AiProvider[], onAttempt?: (attemptId: string, provider: string, model: string, outcome: "attempted" | "settled" | "failed") => void | Promise<void>): Promise<AiResponse> {
   if (!configuration.enabled) throw new AiProviderError("AI generation is disabled.", "configuration");
+  if (!providerOverride) {
+    const configurationIssue = getExternalAiConfigurationIssue(configuration);
+    if (configurationIssue) throw new AiProviderError(configurationIssue, "configuration");
+  }
 
   const providers = providerOverride ?? buildProviders(configuration);
+  const boundedRequest = { ...request, maxTokens: Math.min(request.maxTokens ?? configuration.maxOutputTokens, configuration.maxOutputTokens) };
   const controller = new AbortController();
   const deadline = Date.now() + configuration.requestTimeoutMs;
   const timeout = setTimeout(() => controller.abort("deadline"), configuration.requestTimeoutMs);
@@ -74,7 +74,7 @@ export async function completeWithFallback(configuration: AiConfiguration, reque
         await onAttempt?.(attemptId, provider.name, configuration.primaryModel ?? provider.name, "attempted");
         try {
           const response = await Promise.race([
-            provider.complete({ ...request, signal: controller.signal }),
+            provider.complete({ ...boundedRequest, signal: controller.signal }),
             new Promise<never>((_, reject) => {
               controller.signal.addEventListener("abort", () => reject(new AiProviderError("AI generation exceeded the overall request deadline.", "timeout")), { once: true });
             }),
@@ -85,9 +85,11 @@ export async function completeWithFallback(configuration: AiConfiguration, reque
           lastError = error instanceof Error ? error : new Error("Provider request failed.");
           const providerError = error instanceof AiProviderError ? error : null;
           await onAttempt?.(attemptId, provider.name, configuration.primaryModel ?? provider.name, "failed");
+          if (providerError?.kind === "accounting") throw providerError;
           if (providerError?.kind === "authentication" || providerError?.kind === "configuration" || providerError?.kind === "content") break;
 
           openProviderCircuit(provider.name, providerError?.kind === "rate_limit" ? 300_000 : 60_000);
+          if (providerError?.kind === "rate_limit") break;
           if (attempt === 0) {
             const retryAfterMatch = providerError?.message.match(/Retry-After:\s*(\d+)/i);
             const retryAfterMs = retryAfterMatch ? Number(retryAfterMatch[1]) * 1000 : 250 * (attempt + 1);

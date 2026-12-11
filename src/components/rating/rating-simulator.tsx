@@ -31,7 +31,7 @@ export function RatingSimulator({ subjects, policy, initialResult, history }: {
     setResult(null);
   }
 
-  return <div className="grid gap-5">
+  return <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
     <section className="rounded-lg border border-border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-highlight">Hypothetical practice estimate</p><h2 className="mt-1 text-base font-semibold text-primary">{policy.code} v{policy.version}</h2></div>
