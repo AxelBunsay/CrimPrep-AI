@@ -1,11 +1,31 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { compareLegacyRows, comparePolicyCatalogs, fingerprintPolicies } from "./rls-canonical.mjs";
+import { pinnedDockerArgs, sortMigrationVersions, validateContainerInspection, validateDockerOverrides, validateRlsSnapshot } from "./rls-target-guard.mjs";
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TARGETS = {
   "instance-a": { container: "supabase_db_crimprep-p11-20880fed9979", project: "crimprep-p11-20880fed9979", publishedPort: "56002" },
   replay: { container: "supabase_db_crimprep-p1211-b8e1", project: "crimprep-p1211-b8e1", publishedPort: "57022" },
 };
+const EXPECTED_POLICY_COUNT = 100;
+
+const MIGRATION_DIRECTORY = join(ROOT, "supabase", "migrations");
+const EXPECTED_MIGRATIONS = readdirSync(MIGRATION_DIRECTORY)
+  .filter((file) => file.endsWith(".sql"))
+  .map((file) => {
+    const match = /^(\d+)_/.exec(basename(file));
+    if (!match) throw new Error(`Migration filename has no numeric version: ${basename(file)}`);
+    return match[1];
+  });
+const SORTED_EXPECTED_MIGRATIONS = sortMigrationVersions(EXPECTED_MIGRATIONS);
+
+if (SORTED_EXPECTED_MIGRATIONS.length !== 48 || new Set(SORTED_EXPECTED_MIGRATIONS).size !== SORTED_EXPECTED_MIGRATIONS.length) {
+  throw new Error("Repository migration baseline is not the expected unique 48-version set.");
+}
 
 const QUERY = `
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
@@ -41,6 +61,12 @@ SELECT jsonb_build_object(
 )::text
 FROM pg_catalog.pg_policies
 WHERE schemaname IN ('public', 'storage');
+SELECT jsonb_build_object(
+  'kind', 'migration-ledger',
+  'database', current_database(),
+  'versions', coalesce(jsonb_agg(version::text ORDER BY version::text), '[]'::jsonb)
+)::text
+FROM supabase_migrations.schema_migrations;
 ROLLBACK;
 `;
 
@@ -49,53 +75,84 @@ function fail(message) {
   process.exit(2);
 }
 
-function runDocker(args) {
-  return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+function runBootstrapDocker(args, env) {
+  return execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }).trim();
 }
 
-function targetMetadata(name) {
+function resolveDockerAccess() {
+  const contextOverride = process.env.DOCKER_CONTEXT?.trim();
+  const bootstrapEnv = { ...process.env };
+  for (const name of ["DOCKER_CONTEXT", "DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "DOCKER_API_VERSION"]) delete bootstrapEnv[name];
+
+  const contextName = contextOverride || runBootstrapDocker(["context", "show"], bootstrapEnv);
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(contextName)) fail("effective Docker context name is invalid");
+  const endpoint = runBootstrapDocker(["--context", contextName, "context", "inspect", contextName, "--format", "{{.Endpoints.docker.Host}}"], bootstrapEnv);
+  let childEnv;
+  try {
+    childEnv = validateDockerOverrides(process.env, contextName, endpoint);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
+  const run = (args) => runBootstrapDocker(pinnedDockerArgs(contextName, args), childEnv);
+  return { contextName, endpoint, childEnv, run };
+}
+
+function inspectTarget(name, docker) {
   const target = TARGETS[name];
   if (!target) fail(`unknown target '${name}'; allowed targets are instance-a and replay`);
-  const dockerHost = runDocker(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"]);
-  if (!(dockerHost.startsWith("npipe://") || dockerHost.startsWith("unix://") || /^tcp:\/\/(127\.0\.0\.1|localhost):/.test(dockerHost))) {
-    fail(`Docker context is not local (${dockerHost})`);
+  const raw = docker.run(["inspect", "--type=container", target.container]);
+  let inspection;
+  try {
+    inspection = JSON.parse(raw);
+    return { target, container: validateContainerInspection(inspection, target) };
+  } catch (error) {
+    fail(error instanceof Error ? error.message : "container inspection failed");
   }
-  const containerName = runDocker(["inspect", "--format", "{{.Name}}", target.container]).replace(/^\//, "");
-  if (containerName !== target.container) fail(`container identity mismatch for ${name}`);
-  const project = runDocker(["inspect", "--format", '{{index .Config.Labels "com.docker.compose.project"}}', target.container]);
-  if (project !== target.project) fail(`compose project mismatch for ${name}`);
-  const running = runDocker(["inspect", "--format", "{{.State.Running}}", target.container]);
-  if (running !== "true") fail(`${name} container is stopped`);
-  const portMap = JSON.parse(runDocker(["inspect", "--format", "{{json .NetworkSettings.Ports}}", target.container]));
-  const bindings = portMap["5432/tcp"] ?? [];
-  if (bindings.length === 0 || bindings.some(binding => binding.HostPort !== target.publishedPort)) {
-    fail(`${name} PostgreSQL port mapping does not match the authorized local port ${target.publishedPort}`);
-  }
-  return target;
 }
 
-function readSnapshot(name) {
-  const target = targetMetadata(name);
-  const output = runDocker(["exec", target.container, "psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres", "-c", QUERY]);
+function readSnapshot(name, docker) {
+  const { target, container } = inspectTarget(name, docker);
+  const output = docker.run(["exec", container.id, "psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres", "-c", QUERY]);
   const lines = output.split(/\r?\n/).filter(Boolean);
-  if (lines.length !== 2) fail(`${name} returned an unexpected catalog result shape`);
-  const legacy = JSON.parse(lines[0]);
-  const canonical = JSON.parse(lines[1]);
-  if (legacy.database !== "postgres" || canonical.database !== "postgres") fail(`${name} connected to an unexpected database`);
-  return { legacy, legacyRows: legacy.rows.map(value => JSON.parse(value)), canonical, canonicalRows: canonical.rows };
+  if (lines.length !== 3) fail(`${name} returned an unexpected catalog or ledger result shape`);
+  let legacy;
+  let canonical;
+  let ledger;
+  try {
+    [legacy, canonical, ledger] = lines.map((line) => JSON.parse(line));
+  } catch {
+    fail(`${name} returned invalid JSON from its verified container`);
+  }
+  const legacyRows = legacy.rows.map((value) => JSON.parse(value));
+  const canonicalRows = canonical.rows;
+  const schemaCounts = Object.groupBy(canonicalRows, (row) => row.schema);
+  const normalizedSchemaCounts = Object.fromEntries(Object.entries(schemaCounts).map(([schema, rows]) => [schema, rows.length]));
+  try {
+    validateRlsSnapshot({ database: canonical.database, migrations: ledger.versions, policies: canonicalRows, schemaCounts: normalizedSchemaCounts }, SORTED_EXPECTED_MIGRATIONS, EXPECTED_POLICY_COUNT);
+  } catch (error) {
+    fail(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (legacy.database !== "postgres" || ledger.database !== "postgres") fail(`${name} connected to an unexpected database`);
+  return { target, legacy, legacyRows, canonical, canonicalRows, ledger };
 }
 
 function summarize(name, snapshot) {
   const fingerprint = fingerprintPolicies(snapshot.canonicalRows);
+  const grouped = Object.groupBy(fingerprint.records, (row) => row.schema);
   return {
     target: name,
+    container: snapshot.target.container,
     database: snapshot.canonical.database,
     postgresVersion: snapshot.canonical.postgresVersion,
     canonicalSearchPath: snapshot.canonical.searchPath,
     policyCount: fingerprint.count,
+    schemaCounts: Object.fromEntries(Object.entries(grouped).map(([schema, rows]) => [schema, rows.length])),
     canonicalSha256: fingerprint.sha256,
     legacySearchPath: snapshot.legacy.searchPath,
     legacyMd5: snapshot.legacy.md5,
+    migrationCount: snapshot.ledger.versions.length,
+    migrationFirst: snapshot.ledger.versions[0],
+    migrationLast: snapshot.ledger.versions.at(-1),
     individualPolicySha256: fingerprint.records.map(({ schema, table, policy, sha256 }) => ({ schema, table, policy, sha256 })),
   };
 }
@@ -103,8 +160,9 @@ function summarize(name, snapshot) {
 function run() {
   const args = process.argv.slice(2);
   const allowed = new Set(["--target", "--compare", "--repeat", "--json"]);
-  for (const arg of args) {
-    if (arg.startsWith("--") && !allowed.has(arg)) fail(`unsupported option ${arg}`);
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index].startsWith("--") && !allowed.has(args[index])) fail(`unsupported option ${args[index]}`);
+    if (["--target", "--repeat"].includes(args[index]) && (!args[index + 1] || args[index + 1].startsWith("--"))) fail(`${args[index]} requires a value`);
   }
   const targetIndex = args.indexOf("--target");
   const targetName = targetIndex >= 0 ? args[targetIndex + 1] : null;
@@ -115,17 +173,20 @@ function run() {
   if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) fail("--repeat must be an integer from 1 through 10");
   if (compare && targetName) fail("use either --target or --compare");
   if (!compare && !targetName) fail("select --target instance-a|replay or --compare");
+  if (!compare && !Object.hasOwn(TARGETS, targetName)) fail(`unknown target '${targetName}'; allowed targets are instance-a and replay`);
+
+  const docker = resolveDockerAccess();
   const names = compare ? ["instance-a", "replay"] : [targetName];
-  const runs = Object.fromEntries(names.map(name => [name, []]));
+  const runs = Object.fromEntries(names.map((name) => [name, []]));
   for (let index = 0; index < repeats; index += 1) {
-    for (const name of names) runs[name].push(readSnapshot(name));
+    for (const name of names) runs[name].push(readSnapshot(name, docker));
   }
 
-  const summaries = Object.fromEntries(names.map(name => [name, summarize(name, runs[name][0])]));
+  const summaries = Object.fromEntries(names.map((name) => [name, summarize(name, runs[name][0])]));
   const unstable = [];
   for (const name of names) {
-    const fingerprints = new Set(runs[name].map(snapshot => fingerprintPolicies(snapshot.canonicalRows).sha256));
-    const hashes = new Set(runs[name].map(snapshot => snapshot.legacy.md5));
+    const fingerprints = new Set(runs[name].map((snapshot) => fingerprintPolicies(snapshot.canonicalRows).sha256));
+    const hashes = new Set(runs[name].map((snapshot) => snapshot.legacy.md5));
     if (fingerprints.size > 1 || hashes.size > 1) unstable.push(name);
   }
 
@@ -135,38 +196,39 @@ function run() {
     const expected = runs.replay[0];
     const definitions = comparePolicyCatalogs(actual.canonicalRows, expected.canonicalRows);
     const representationDifferences = definitions.equal ? compareLegacyRows(actual.legacyRows, expected.legacyRows) : [];
+    const ledgersEqual = JSON.stringify(actual.ledger.versions) === JSON.stringify(expected.ledger.versions);
     comparison = {
-      equal: definitions.equal,
+      equal: definitions.equal && ledgersEqual,
       missing: definitions.missing,
       added: definitions.added,
       modified: definitions.modified,
       legacyMd5Equal: actual.legacy.md5 === expected.legacy.md5,
       canonicalSha256Equal: summaries["instance-a"].canonicalSha256 === summaries.replay.canonicalSha256,
+      migrationLedgerEqual: ledgersEqual,
       legacyRepresentationDifferences: representationDifferences,
-      classification: definitions.equal
-        ? (actual.legacy.md5 === expected.legacy.md5 ? "policy-definitions-equal" : (representationDifferences.length ? "role-order-representation-only" : "legacy-serialization-difference-policy-records-equal"))
-        : "policy-catalog-difference-requires-review",
+      classification: definitions.equal && ledgersEqual
+        ? (actual.legacy.md5 === expected.legacy.md5 ? "policy-definitions-and-migration-ledger-equal" : (representationDifferences.length ? "role-order-representation-only" : "legacy-serialization-difference-policy-records-equal"))
+        : "policy-or-migration-catalog-difference-requires-review",
     };
   }
 
-  const result = { readOnly: true, transaction: "REPEATABLE READ READ ONLY; ROLLBACK", repeats, unstable, targets: summaries, comparison };
+  const result = { readOnly: true, transaction: "REPEATABLE READ READ ONLY; ROLLBACK", dockerContext: docker.contextName, localDockerEndpoint: docker.endpoint, repeats, unstable, targets: summaries, comparison };
   if (json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const [name, summary] of Object.entries(summaries)) {
-      console.log(`${name}: ${summary.policyCount} policies; canonical SHA-256 ${summary.canonicalSha256}; legacy MD5 ${summary.legacyMd5}; PostgreSQL ${summary.postgresVersion}; search_path=${summary.canonicalSearchPath}`);
+      console.log(`${name}: ${summary.policyCount} policies; canonical SHA-256 ${summary.canonicalSha256}; legacy MD5 ${summary.legacyMd5}; PostgreSQL ${summary.postgresVersion}; migrations ${summary.migrationCount} (${summary.migrationFirst}..${summary.migrationLast})`);
     }
-    if (comparison) {
-      console.log(`comparison: ${comparison.classification}; equal=${comparison.equal}; missing=${comparison.missing.length}; added=${comparison.added.length}; modified=${comparison.modified.length}; role-order-only=${comparison.legacyRepresentationDifferences.length}`);
-      if (comparison.modified.length) console.log(JSON.stringify(comparison.modified, null, 2));
-    }
+    if (comparison) console.log(`comparison: ${comparison.classification}; equal=${comparison.equal}; missing=${comparison.missing.length}; added=${comparison.added.length}; modified=${comparison.modified.length}; ledger-equal=${comparison.migrationLedgerEqual}; role-order-only=${comparison.legacyRepresentationDifferences.length}`);
     if (unstable.length) console.log(`unstable repeated reads: ${unstable.join(", ")}`);
   }
   if (unstable.length || (comparison && !comparison.equal)) process.exitCode = 1;
 }
 
-try {
-  run();
-} catch (error) {
-  console.error(`RLS verification failed: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  try {
+    run();
+  } catch (error) {
+    console.error(`RLS verification failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 }

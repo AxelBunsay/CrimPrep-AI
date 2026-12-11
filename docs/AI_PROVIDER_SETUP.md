@@ -1,70 +1,51 @@
 # AI Provider Setup
 
-Phase 7 providers are disabled by default. These instructions require manual approval and verification before `AI_ENABLED=true`.
+## Current status (11 December 2026)
 
-## Phase 7 closure state
+External providers are disabled. `AI_ENABLED=false` and `AI_EXTERNAL_REQUESTS_ENABLED=false`; the application's verified no-cost Groq model allowlist is empty. Do not set either flag to true, add a model, create a provider account, or send provider requests without separate product, privacy/legal, academic, and cost approval.
 
-As of 3 Dec 2026, `AI_ENABLED=false` in the local environment. The local workspace has no `SUPABASE_SERVICE_ROLE_KEY`; provider credentials, if present in ignored local environment files, were not read or used during closure verification. The configured Supabase endpoint could not be confirmed as CrimPrep-AI-Testing without exposing or relying on unverified project identity, so no remote API or database requests were made. External providers remain unactivated.
+Only the Groq adapter currently sends a real API request. Cloudflare, OpenRouter, and Ollama are disabled placeholders. The deterministic provider in tests is a mock and does not establish live provider compatibility.
 
-## Groq primary adapter
+The Groq catalog reviewed for Phase 13.5 lists GPT-OSS 20B at $0.17 input/$0.36 output per million tokens and GPT-OSS 120B at $0.33/$0.71; Qwen 3.8 27B is $0.80/$4.00. These are paid. No model is allowlisted. The current catalog and terms can change; verify before any future configuration. [Groq model catalog](https://console.groq.com/docs/models)
 
-The implementation uses Groq's official OpenAI-compatible endpoint:
+## Environment configuration
 
-`https://api.groq.com/openai/v1/chat/completions`
-
-Groq documentation confirms the OpenAI-compatible chat-completions pattern and server-side API key use. The current model catalog, account eligibility, quotas, and free-only status were not live-verified in this workspace.
-
-The free-only allowlist contains these candidate identifiers:
-
-- `openai/gpt-oss-20b`
-- `openai/gpt-oss-120b`
-- `qwen/qwen3.8-27b`
-
-These names are implementation candidates, not proof of current availability or free-tier eligibility. Before enabling one, verify it in the account's current Groq model catalog and documented pricing/rate-limit response. Do not add paid or deprecated identifiers to the allowlist.
-
-Set only server-side placeholders in `.env.local`:
+Set only server-side values in the relevant ignored local file or approved server secret vault. `.env.example` contains blank/safe placeholders.
 
 ```text
 AI_ENABLED=false
+AI_EXTERNAL_REQUESTS_ENABLED=false
 AI_FREE_ONLY=true
-AI_PRIMARY_PROVIDER=groq
-AI_PRIMARY_MODEL=<verified-free-model-id>
+AI_PRIMARY_PROVIDER=
+AI_PRIMARY_MODEL=
 AI_FALLBACK_PROVIDERS=
 AI_REQUEST_TIMEOUT_MS=30000
-GROQ_API_KEY=<secret-created-in-Groq-console>
+AI_MAX_OUTPUT_TOKENS=6000
 AI_APP_QUOTA_PER_HOUR=20
 AI_USER_QUOTA_PER_HOUR=5
+GROQ_API_KEY=
 ```
 
-Before live enablement:
+The live gate requires both AI flags, the no-cost-only setting, a reviewed allowlisted model, server-side key, and request-level consent. The current allowlist is intentionally empty. Hourly limits count API requests, not dollars or tokens; they are not a financial budget. Hard token-cost accounting and a spend cap are outstanding prerequisites for any future activation.
 
-1. Create a Groq API key in the account console.
-2. Confirm the selected model is available to the account and free-only under the current terms.
-3. Confirm rate limits, Retry-After behavior, response-format support, retention, and data handling.
-4. Set `AI_FREE_ONLY=true` and keep spend limits at zero or no-billing configuration where available.
-5. Enable in a review deployment only after credentials are stored outside source control.
-6. Run a small manual generation and inspect provider usage, privacy behavior, and no paid fallback.
+The form consent covers sending selected source text, source references and optional selected notes. Groq's current policy says inference data is not retained by default but may be temporarily retained for reliability/abuse review up to 30 days; retained customer data is located in the US. Obtain privacy/legal approval before enabling any transfer. [Groq data handling](https://console.groq.com/docs/your-data)
 
-## Cloudflare
+## Provider behavior and limitations
 
-The Cloudflare adapter is disabled until account ID/token permissions, exact model IDs, free-tier enforcement, and privacy terms are verified. The proposed Gemma and Qwen IDs must not be activated from assumptions.
+- API keys are server-only; never use a `NEXT_PUBLIC_` prefix, include credentials in prompts, print keys, or commit secrets.
+- The Groq adapter uses the OpenAI-compatible Chat Completions endpoint with JSON object output, a configured maximum output-token value, an overall timeout, a 128 KiB streamed response cap, one bounded transient retry, and circuit behavior for failures/rate limits.
+- Application Zod validation remains required after provider JSON mode. Groq strict-schema outputs are available only on selected models and require stricter JSON Schema shapes; review compatibility before changing the current request. [Structured outputs](https://console.groq.com/docs/structured-outputs)
+- Current application quotas default to 20 requests/hour for the app and five/user/hour, but the effective protected database quota must be separately verified. Groq also enforces organization-level request/token limits. [Rate limits](https://console.groq.com/docs/rate-limits)
+- Prompt-injection screening and system instructions are defense-in-depth, not a universal live-model guarantee. Do not send private learner content for testing.
+- Generated drafts cannot become academically approved or published examination questions automatically. Reviewer and publication controls remain mandatory.
 
-## OpenRouter
+## Future enablement checklist
 
-The OpenRouter adapter is disabled. Verify each model's exact ID, free-label eligibility, privacy policy, model-provider training policy, and whether the model can return structured JSON before use.
+1. Obtain separate product, academic, privacy/legal, and cost approval for a specific model and use case.
+2. Review current official pricing, model access, provider terms, data location/retention, rate limits, response schema mode, and any subprocessor implications.
+3. Implement hard token/dollar usage reconciliation and a fail-closed monthly spend ceiling before opening any billing path.
+4. Create separate synthetic-test credentials, store them in a secret vault, and run mock/synthetic security tests first. Use a real provider only after explicit authorization; never transfer instance-A or other private learner data.
+5. Verify user consent, ownership checks, prompt-size limits, source citations, invalid-output behavior, privacy redaction, concurrency, timeout, quotas and error handling.
+6. Retain human academic review and a separate approval/publish transition. A model response is not academic verification.
 
-## Ollama
-
-Ollama is optional and is not reachable through Vercel localhost assumptions. Verify that a reachable private deployment exists and that network, authentication, and privacy boundaries are appropriate.
-
-## Trusted server configuration
-
-Set `SUPABASE_SERVICE_ROLE_KEY` only on a server deployment. Never expose it through `NEXT_PUBLIC_*`, browser code, logs, or client responses. Migration 004 rejects mutation RPC calls unless `auth.role()` is `service_role` and an explicit owner is supplied.
-
-## Persistent quota and cache
-
-Apply migration `202612020004_ai_generation.sql` manually only after database review and approval. The migration includes owner RLS, insert-only protected answers, generation status, usage logs, cache, and a transaction-level reservation function.
-
-## Deferred modes
-
-Learning Mode, Exam Mode, Smart Review, and complete essay scoring are Phase 8 or later. Generated answers must remain separate from future assessment presentation.
+See [AI Provider Configuration](./AI_PROVIDER_CONFIGURATION.md), [Phase 13.5 readiness](./PHASE13_5_AI_DEPLOYMENT_READINESS.md) and [production runbook](./PRODUCTION_DEPLOYMENT_RUNBOOK.md).

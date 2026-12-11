@@ -1,6 +1,6 @@
 # Release Readiness Checklist
 
-**As of 10 December 2026 (Asia/Manila)**
+**As of 11 December 2026 (Asia/Manila)**
 
 **Current release verdict: NO-GO**
 
@@ -39,7 +39,7 @@
 
 ## Security releases to track
 
-- [ ] Upgrade the local/runtime image to compatible Node.js **26.15.0** (published 9 December as a HIGH-severity security release) and npm **11.21.3**. The current workstation reports Node 26.9.0 / npm 11.19.1, below the package's declared `node >=26.14.0 <27` and `npm >=11.21.3 <12` requirements. Re-run clean installation, tests and production build under the supported toolchain. See the official [Node.js 26.15.0 release](https://nodejs.org/en/blog/release/v26.15.0) and [December security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+- [x] Install and use per-user Node.js **26.15.0** (published 9 December as a HIGH-severity security release) and npm **11.21.3**. `scripts/runtime/activate-node.ps1` verifies and activates them in the current PowerShell process only; system PATH is unchanged. A clean locked install and tests/build passed in the preceding Phase 13.4 run; Phase 13.5 reran full tests/build with no dependency changes. See the official [Node.js 26.15.0 release](https://nodejs.org/en/blog/release/v26.15.0) and [December security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
 - [ ] On or after 15 December, review the official [Next.js December security notice](https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026), install the compatible 16.5.x security patch, and run the full regression/build/security suite. The announced patch covers eight high, one medium, and one low Next.js issues; details were not yet published at this checkpoint.
 - [ ] Re-run dependency audits and signature verification after either runtime/framework update.
 
@@ -81,3 +81,30 @@ This section supersedes earlier checklist statements that current exact policy e
 
 - **Local security verification:** GO for continued development; exact A/replay policy equivalence and data inventory passed. Historical MD5 provenance and EOL lint tooling remain limitations.
 - **Production release:** NO-GO pending the Next.js patch and post-patch acceptance, compatible lint tooling, genuine academic approval/content, and inherited Phase 11 release gates.
+
+## Phase 13.5 current checkpoint — 11 December 2026
+
+This section supersedes earlier checklist statements about supported local runtime and current instance-A RLS verification. It does not supersede the production blockers below.
+
+- [x] Existing `development` branch and `bdc2305` baseline verified; `.vscode/` left untouched.
+- [x] Per-user runtime activation: Node 26.15.0/npm 11.21.3; process PATH only; system PATH unchanged.
+- [x] 286/286 Vitest tests across 37 files; TypeScript passed; ESLint 0 errors and four pre-existing modernization-hook warnings.
+- [x] Production build passed: Turbopack compile 7.0 s, TypeScript phase 18.9 s, 31 static pages generated in 2.9 s. This is not an end-to-end production latency/load measure.
+- [x] Public browser checks: 7/7; landing/auth route rendering, unauthenticated protected redirects, responsive 390/768/1024/1440 widths. Authenticated checks were not run.
+- [x] `npm audit` and `npm audit --omit=dev`: 0 vulnerabilities; signature audit: 683 verified signatures and 212 attestations.
+- [x] Three stable read-only instance-A RLS passes: 48 migrations, 100 policies, canonical SHA-256 `7985000bf5f02393066501288cb3fbaa5218e1b981db7b0ddab0862d99e92427`; migration inventory 126 lessons, 608 mappings, 620 QA candidates, 7 attempts.
+- [x] Verifier regression fix for mixed-width migration version sorting; Docker endpoint/context/container/port/catalog/target guards covered by unit tests.
+- [x] AI remains disabled with empty no-cost model allowlist, independent external-request switch false, no account/model/API call; generated questions remain behind academic approval/publication controls.
+- [ ] Authenticated disposable flow: reissue previously exposed b8e1 test key using approved local workflow without printing either key, then start only isolated API/Auth/Storage/Kong and run synthetic tests. Current services are stopped; no account was created or credential used.
+- [ ] After the official 15 Dec Next.js 16.5.x security release publishes, upgrade to the compatible patched version and rerun full suite/build/security/browser checks.
+- [ ] Resolve ESLint 9 EOL tooling with a supported `eslint-config-next`/plugin-compatible release; do not force ESLint 10 into current peer constraints.
+- [ ] Define token/dollar metering, hard spend cap, provider privacy/legal approval and genuinely tested no-cost eligibility before any separate AI activation approval.
+
+### Phase 13.5 verdicts
+
+- **Local deterministic technical readiness:** GO for continued development; authenticated browser evidence remains pending.
+- **AI configuration readiness:** NO-GO for live activation; model, privacy, budget and cost-accounting approval are absent.
+- **Genuine external AI acceptance:** NO-GO / not tested; all provider runs were deterministic mocks.
+- **Production deployment:** NO-GO pending post-Next.js patch acceptance, authenticated release tests, academic readiness, operational backup/monitoring evidence, and inherited Phase 11 gates.
+
+Full details: [Phase 13.5 report](./PHASE13_5_AI_DEPLOYMENT_READINESS.md), [AI provider configuration](./AI_PROVIDER_CONFIGURATION.md), and [production deployment runbook](./PRODUCTION_DEPLOYMENT_RUNBOOK.md).
