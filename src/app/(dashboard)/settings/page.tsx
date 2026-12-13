@@ -6,6 +6,7 @@ import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/layout/app-shell";
 import { ProfileForm } from "@/components/dashboard/profile-form";
+import { LogoutButton } from "@/components/dashboard/logout-button";
 
 export default function SettingsPage() {
   return (
@@ -33,6 +34,12 @@ async function SettingsContent() {
           <section className="rounded-lg border border-border bg-card p-5 sm:p-7">
             <div className="mb-6 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-lg bg-violet-500/10 text-highlight"><UserRound size={19} /></span><div><h2 className="text-base font-semibold text-primary">Profile information</h2><p className="text-xs text-secondary">Visible only within your account</p></div></div>
             <ProfileForm fullName={fullName} avatarUrl={profile?.avatar_url || ""} />
+          </section>
+          <section className="mt-8 rounded-lg border border-border bg-card p-5 sm:p-7" aria-labelledby="session-heading">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div><h2 id="session-heading" className="text-base font-semibold text-primary">Session</h2><p className="mt-1 text-sm text-secondary">Sign out of your CrimPrep AI account on this device.</p></div>
+              <LogoutButton />
+            </div>
           </section>
         </div>
       </main>

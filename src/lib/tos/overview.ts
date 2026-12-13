@@ -66,6 +66,7 @@ export type TosSourceReference = {
 export type TosOverview = {
   available: boolean;
   message: string | null;
+  unavailableReason: TosUnavailableReason | null;
   blueprint: { id: string; code: string; version: number; title: string } | null;
   subjects: TosSubjectSummary[];
   materials: TosMaterial[];
@@ -78,20 +79,92 @@ export type TosOverview = {
   competencyPerformance: TosCompetencyPerformance[];
 };
 
-const unavailable: TosOverview = {
-  available: false,
-  message: "The PRC TOS reference migration is not available in this database yet.",
-  blueprint: null,
-  subjects: [],
-  materials: [],
-  mappings: [],
-  competencies: [],
-  sourceReferences: [],
-  unmappedMaterialCount: 0,
-  coverageAreas: [],
-  competencyLessonMappings: [],
-  competencyPerformance: [],
+export type TosUnavailableReason =
+  | "reference_schema_missing"
+  | "reference_api_schema_missing"
+  | "active_blueprint_missing"
+  | "blueprint_subjects_missing"
+  | "reference_query_failed"
+  | "account_data_query_failed"
+  | "coverage_query_failed"
+  | "source_query_failed"
+  | "material_data_query_failed"
+  | "review_data_query_failed"
+  | "curriculum_data_query_failed";
+
+const unavailableMessages: Record<TosUnavailableReason, string> = {
+  reference_schema_missing: "PRC reference tables are not available in the connected database. Ask an administrator to verify the approved TOS migration.",
+  reference_api_schema_missing: "The PRC reference tables exist in the database but are not available through its Data API schema cache. Ask an administrator to inspect the PostgREST schema configuration.",
+  active_blueprint_missing: "No active PRC Table of Specifications is configured in the connected database. Ask an administrator to review the blueprint configuration.",
+  blueprint_subjects_missing: "The active PRC blueprint has no subject definitions. Ask an administrator to review its reference data.",
+  reference_query_failed: "The PRC blueprint could not be loaded because a reference-data query failed. Refresh the page; if the problem continues, contact support.",
+  account_data_query_failed: "PRC coverage could not be loaded because an account-data query failed. Refresh the page; if the problem continues, contact support.",
+  coverage_query_failed: "PRC coverage areas could not be loaded. Refresh the page; if the problem continues, contact support.",
+  source_query_failed: "PRC source references could not be loaded. Refresh the page; if the problem continues, contact support.",
+  material_data_query_failed: "Your study-material coverage could not be loaded. Refresh the page; if the problem continues, contact support.",
+  review_data_query_failed: "Your PRC review activity could not be loaded. Refresh the page; if the problem continues, contact support.",
+  curriculum_data_query_failed: "Curriculum mapping or learning evidence could not be loaded. Refresh the page; if the problem continues, contact support.",
 };
+
+export function getTosUnavailableMessage(reason: TosUnavailableReason): string {
+  return unavailableMessages[reason];
+}
+
+function unavailable(reason: TosUnavailableReason): TosOverview {
+  return {
+    available: false,
+    message: getTosUnavailableMessage(reason),
+    unavailableReason: reason,
+    blueprint: null,
+    subjects: [],
+    materials: [],
+    mappings: [],
+    competencies: [],
+    sourceReferences: [],
+    unmappedMaterialCount: 0,
+    coverageAreas: [],
+    competencyLessonMappings: [],
+    competencyPerformance: [],
+  };
+}
+
+type TosQueryError = { code?: string; message?: string };
+
+function sanitizeDiagnosticMessage(message: string | undefined): string {
+  if (!message) return "No database error message was returned.";
+
+  return message
+    .replace(/[\r\n\t\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\beyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\b/g, "[redacted-token]")
+    .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted-id]")
+    .slice(0, 240);
+}
+
+function diagnoseQueryFailure(query: string, relation: string, operation: string, error: TosQueryError): void {
+  const diagnostic = {
+    query,
+    relation,
+    operation,
+    code: error.code ?? "unknown",
+    message: sanitizeDiagnosticMessage(error.message),
+  };
+
+  // Keep handled data failures visible in the server log without promoting them
+  // to a Next.js development error overlay.
+  console.warn(`[tos-overview] query_failed ${JSON.stringify(diagnostic)}`);
+}
+
+function isMissingReferenceSchema(error: TosQueryError | null): boolean {
+  return error?.code === "42P01";
+}
+
+function isMissingReferenceApiSchema(error: TosQueryError | null): boolean {
+  return error?.code === "PGRST205";
+}
 
 export async function loadTosOverview(supabase: SupabaseClient, ownerId: string): Promise<TosOverview> {
   const { data: blueprint, error: blueprintError } = await supabase
@@ -100,14 +173,26 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
     .eq("blueprint_code", "PRC_LEC")
     .eq("status", "active")
     .maybeSingle();
-  if (blueprintError || !blueprint) return unavailable;
+  if (blueprintError) {
+    diagnoseQueryFailure("load_active_blueprint", "exam_blueprints", "select_one", blueprintError);
+    return unavailable(isMissingReferenceSchema(blueprintError)
+      ? "reference_schema_missing"
+      : isMissingReferenceApiSchema(blueprintError) ? "reference_api_schema_missing" : "reference_query_failed");
+  }
+  if (!blueprint) return unavailable("active_blueprint_missing");
 
   const { data: subjectRows, error: subjectError } = await supabase
     .from("exam_blueprint_subjects")
     .select("id,subject_code,official_name,weight_percentage,sort_order")
     .eq("blueprint_id", blueprint.id)
     .order("sort_order");
-  if (subjectError || !subjectRows?.length) return unavailable;
+  if (subjectError) {
+    diagnoseQueryFailure("load_blueprint_subjects", "exam_blueprint_subjects", "select_many", subjectError);
+    return unavailable(isMissingReferenceSchema(subjectError)
+      ? "reference_schema_missing"
+      : isMissingReferenceApiSchema(subjectError) ? "reference_api_schema_missing" : "reference_query_failed");
+  }
+  if (!subjectRows?.length) return unavailable("blueprint_subjects_missing");
   const subjectIds = subjectRows.map((subject) => subject.id as string);
 
   const { data: materials, error: materialsError } = await supabase
@@ -125,14 +210,20 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
     .select("id,blueprint_subject_id,coverage_area_id,competency_code,title,description,verification_status,competency_type,evidence_strength,sort_order")
     .in("blueprint_subject_id", subjectIds)
     .order("sort_order");
-  if (materialsError || mappingError || competencyError) return unavailable;
+  if (materialsError) diagnoseQueryFailure("load_owner_materials", "materials", "select_many", materialsError);
+  if (mappingError) diagnoseQueryFailure("load_owner_tos_mappings", "user_material_tos_mappings", "select_many", mappingError);
+  if (competencyError) diagnoseQueryFailure("load_blueprint_competencies", "exam_competencies", "select_many", competencyError);
+  if (materialsError || mappingError || competencyError) return unavailable("account_data_query_failed");
 
   const { data: coverageRows, error: coverageError } = await supabase
     .from("learning_coverage_areas")
     .select("id,blueprint_subject_id,slug,title")
     .in("blueprint_subject_id", subjectIds)
     .order("sort_order");
-  if (coverageError) return unavailable;
+  if (coverageError) {
+    diagnoseQueryFailure("load_coverage_areas", "learning_coverage_areas", "select_many", coverageError);
+    return unavailable("coverage_query_failed");
+  }
 
   const { data: sourceLinks, error: sourceLinkError } = await supabase
     .from("exam_blueprint_source_references")
@@ -144,7 +235,9 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
       .select("reference_code,title,source_url,published_on,verification_status")
       .in("id", sourceIds)
     : { data: [], error: null };
-  if (sourceLinkError || sourceResult.error) return unavailable;
+  if (sourceLinkError) diagnoseQueryFailure("load_blueprint_source_links", "exam_blueprint_source_references", "select_many", sourceLinkError);
+  if (sourceResult.error) diagnoseQueryFailure("load_source_references", "exam_source_references", "select_many", sourceResult.error);
+  if (sourceLinkError || sourceResult.error) return unavailable("source_query_failed");
 
   const readyMaterialIds = (materials ?? [])
     .filter((material) => material.processing_status === "ready")
@@ -153,7 +246,10 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
     ? await supabase.from("material_chunks").select("material_id")
       .eq("owner_id", ownerId).in("material_id", readyMaterialIds)
     : { data: [], error: null };
-  if (sourceChunkError) return unavailable;
+  if (sourceChunkError) {
+    diagnoseQueryFailure("load_ready_material_chunks", "material_chunks", "select_many", sourceChunkError);
+    return unavailable("material_data_query_failed");
+  }
   const sourceBackedMaterialIds = new Set((sourceChunks ?? []).map((chunk) => chunk.material_id as string));
 
   const { data: sessions, error: sessionsError } = await supabase
@@ -169,7 +265,9 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
       .eq("owner_id", ownerId)
       .in("review_session_id", sessionIds)
     : { data: [], error: null };
-  if (sessionsError || questionResult.error) return unavailable;
+  if (sessionsError) diagnoseQueryFailure("load_owner_tos_sessions", "review_sessions", "select_many", sessionsError);
+  if (questionResult.error) diagnoseQueryFailure("load_owner_tos_questions", "generated_questions", "select_many", questionResult.error);
+  if (sessionsError || questionResult.error) return unavailable("review_data_query_failed");
 
   const competencyIds = (competencyRows ?? []).map((competency) => competency.id as string);
   const lessonMappingResult = competencyIds.length
@@ -181,7 +279,9 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
     .from("competency_attempt_evidence")
     .select("competency_id,attempted,correct,answered")
     .eq("owner_id", ownerId);
-  if (lessonMappingResult.error || evidenceResult.error) return unavailable;
+  if (lessonMappingResult.error) diagnoseQueryFailure("load_competency_lesson_mappings", "competency_lesson_mappings", "select_many", lessonMappingResult.error);
+  if (evidenceResult.error) diagnoseQueryFailure("load_owner_competency_evidence", "competency_attempt_evidence", "select_many", evidenceResult.error);
+  if (lessonMappingResult.error || evidenceResult.error) return unavailable("curriculum_data_query_failed");
 
   const materialRows = (materials ?? []).map((material) => ({
     id: material.id as string,
@@ -217,6 +317,7 @@ export async function loadTosOverview(supabase: SupabaseClient, ownerId: string)
   return {
     available: true,
     message: null,
+    unavailableReason: null,
     blueprint: {
       id: blueprint.id as string,
       code: blueprint.blueprint_code as string,

@@ -10,6 +10,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TARGETS = {
   "instance-a": { container: "supabase_db_crimprep-p11-20880fed9979", project: "crimprep-p11-20880fed9979", publishedPort: "56002" },
   replay: { container: "supabase_db_crimprep-p1211-b8e1", project: "crimprep-p1211-b8e1", publishedPort: "57022" },
+  restored: {
+    container: "crimprep-restored-20261212-db-1",
+    project: "crimprep-restored-20261212",
+    image: "public.ecr.aws/supabase/postgres:17.12.0.006",
+    requireUnpublishedPorts: true,
+    network: "crimprep-restored-20261212_default",
+  },
 };
 const EXPECTED_POLICY_COUNT = 100;
 
@@ -99,7 +106,7 @@ function resolveDockerAccess() {
 
 function inspectTarget(name, docker) {
   const target = TARGETS[name];
-  if (!target) fail(`unknown target '${name}'; allowed targets are instance-a and replay`);
+  if (!target) fail(`unknown target '${name}'; allowed targets are instance-a, replay, and restored`);
   const raw = docker.run(["inspect", "--type=container", target.container]);
   let inspection;
   try {
@@ -172,8 +179,8 @@ function run() {
   const repeats = repeatIndex >= 0 ? Number(args[repeatIndex + 1]) : 1;
   if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) fail("--repeat must be an integer from 1 through 10");
   if (compare && targetName) fail("use either --target or --compare");
-  if (!compare && !targetName) fail("select --target instance-a|replay or --compare");
-  if (!compare && !Object.hasOwn(TARGETS, targetName)) fail(`unknown target '${targetName}'; allowed targets are instance-a and replay`);
+  if (!compare && !targetName) fail("select --target instance-a|replay|restored or --compare");
+  if (!compare && !Object.hasOwn(TARGETS, targetName)) fail(`unknown target '${targetName}'; allowed targets are instance-a, replay, and restored`);
 
   const docker = resolveDockerAccess();
   const names = compare ? ["instance-a", "replay"] : [targetName];

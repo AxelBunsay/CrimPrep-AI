@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   distDir: process.env.PLAYWRIGHT_TEST === "true" ? ".next-phase7" : ".next",
   serverExternalPackages: ["pdfjs-dist"],
   allowedDevOrigins: ["127.0.0.1"],
+  // Keep diagnostics active while avoiding the idle badge intercepting mobile navigation clicks.
+  devIndicators: false,
+  logging: { incomingRequests: { ignore: [/\/auth\/callback/] } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

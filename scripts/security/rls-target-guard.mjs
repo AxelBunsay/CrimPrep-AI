@@ -53,12 +53,27 @@ export function validateContainerInspection(inspection, target) {
   const name = String(container.Name ?? "").replace(/^\//, "");
   const project = container.Config?.Labels?.["com.docker.compose.project"];
   const running = container.State?.Running;
+  const image = container.Config?.Image;
   const portBindings = container.NetworkSettings?.Ports?.["5432/tcp"] ?? [];
+  const networks = container.NetworkSettings?.Networks ?? {};
   if (!/^[a-f0-9]{64}$/i.test(container.Id ?? "") || name !== target.container || project !== target.project || running !== true) {
     throw new Error(`Container identity, Compose project, or running-state check failed for ${target.container}.`);
   }
-  if (!Array.isArray(portBindings) || !portBindings.length || portBindings.some((binding) => binding?.HostPort !== target.publishedPort)) {
+  if (target.image && image !== target.image) {
+    throw new Error(`Container image does not match the authorized image ${target.image}.`);
+  }
+  if (target.requireUnpublishedPorts === true) {
+    if (!Array.isArray(portBindings) || portBindings.length !== 0) {
+      throw new Error("The authorized isolated target must have no published PostgreSQL port.");
+    }
+  } else if (!Array.isArray(portBindings) || !portBindings.length || portBindings.some((binding) => binding?.HostPort !== target.publishedPort)) {
     throw new Error(`Container PostgreSQL port mapping does not match the authorized port ${target.publishedPort}.`);
+  }
+  if (target.network) {
+    const connectedNetworks = Object.keys(networks).sort();
+    if (connectedNetworks.length !== 1 || connectedNetworks[0] !== target.network) {
+      throw new Error(`Container network does not match the authorized isolated network ${target.network}.`);
+    }
   }
   return { id: container.Id, name, project };
 }

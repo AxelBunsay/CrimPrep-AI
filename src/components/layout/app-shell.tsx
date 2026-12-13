@@ -14,12 +14,10 @@ import {
   LayoutDashboard,
   Menu,
   NotebookPen,
-  Settings,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { LogoutButton } from "@/components/dashboard/logout-button";
 
 const navigation = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, enabled: true },
@@ -36,10 +34,9 @@ const navigation = [
   { label: "Adaptive Review", href: "/adaptive", icon: BrainCircuit, enabled: true },
   { label: "Flashcards", href: "/flashcards", icon: Flashlight, enabled: true },
   { label: "Mistake Review", href: "/mistakes", icon: BrainCircuit, enabled: true },
-  { label: "Account Settings", href: "/settings", icon: Settings, enabled: true },
 ];
 
-export function AppShell({ children, fullName, email }: { children: ReactNode; fullName: string; email?: string }) {
+export function AppShell({ children, fullName, email }: { children?: ReactNode; fullName: string; email?: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -53,6 +50,7 @@ export function AppShell({ children, fullName, email }: { children: ReactNode; f
 
     function handleMenuKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        if (event.target instanceof Element && event.target.closest("[role='menu']")) return;
         event.preventDefault();
         setMobileOpen(false);
         menuTrigger?.focus();
@@ -105,37 +103,108 @@ export function AppShell({ children, fullName, email }: { children: ReactNode; f
             </Suspense>
           </nav>
 
-          <div className="border-t border-border/70 p-3">
-            <div className="flex items-center gap-3 px-2 py-2">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary">{fullName.slice(0, 1).toUpperCase()}</span>
-              {!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-semibold">{fullName}</p><p className="truncate text-xs text-secondary">{email}</p></div> : null}
-            </div>
-          </div>
+          <Suspense fallback={<AccountSettingsLink collapsed={collapsed} email={email} fullName={fullName} />}>
+            <CurrentAccountSettingsLink
+              collapsed={collapsed}
+              email={email}
+              fullName={fullName}
+            />
+          </Suspense>
         </div>
       </aside>
 
       {mobileOpen ? (
         <div id="mobile-navigation" className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           <button type="button" className="absolute inset-0 bg-black/70" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
-          <motion.aside initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ duration: 0.18 }} className="relative h-dvh max-h-dvh w-[min(18rem,85vw)] overflow-y-auto overscroll-contain border-r border-border bg-[#111827] p-4">
+          <motion.aside initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ duration: 0.18 }} className="relative flex h-dvh max-h-dvh w-[min(18rem,85vw)] flex-col overflow-y-auto overscroll-contain border-r border-border bg-[#111827] p-4">
             <div className="flex items-center justify-between px-2 py-3"><Link href="/dashboard" className="flex items-center gap-3"><ShieldCheck className="text-highlight" size={20} /><span className="text-sm font-bold tracking-[0.12em]">CRIMPREP AI</span></Link><button ref={menuCloseRef} type="button" onClick={() => setMobileOpen(false)} className="grid size-9 place-items-center rounded-md text-secondary hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label="Close navigation"><X size={18} /></button></div>
-            <nav className="mt-5 space-y-1" aria-label="Mobile navigation links">
+            <nav className="mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto" aria-label="Mobile navigation links">
               <Suspense fallback={<NavigationLinks mobile onNavigate={() => setMobileOpen(false)} />}>
                 <CurrentNavigation mobile onNavigate={() => setMobileOpen(false)} />
               </Suspense>
             </nav>
+            <div className="mt-4 border-t border-border/70 pt-3">
+              <Suspense fallback={<AccountSettingsLink email={email} fullName={fullName} mobile />}>
+                <CurrentAccountSettingsLink
+                  email={email}
+                  fullName={fullName}
+                  mobile
+                  onNavigate={() => setMobileOpen(false)}
+                />
+              </Suspense>
+            </div>
           </motion.aside>
         </div>
       ) : null}
 
       <div className={`transition-[margin] duration-200 ${collapsed ? "lg:ml-19" : "lg:ml-59.5"}`}>
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-border/70 bg-background/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-          <button ref={menuTriggerRef} type="button" onClick={() => setMobileOpen(true)} className="grid size-10 place-items-center rounded-lg border border-border text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden" aria-label="Open navigation" aria-controls="mobile-navigation" aria-expanded={mobileOpen}><Menu size={19} /></button>
-          <div className="hidden sm:block"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-highlight">Student workspace</p></div>
-          <div className="ml-auto flex items-center gap-2"><Link href="/settings" className="hidden h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm text-secondary hover:border-accent/50 hover:text-primary sm:flex"><span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-bold text-primary">{fullName.slice(0, 1).toUpperCase()}</span><span className="max-w-28 truncate">{fullName}</span></Link><LogoutButton /></div>
-        </header>
+        <div className="sticky top-0 z-30 flex h-14 items-center border-b border-border/70 bg-background/85 px-4 backdrop-blur-xl lg:hidden">
+          <button ref={menuTriggerRef} type="button" onClick={() => setMobileOpen(true)} className="grid size-10 place-items-center rounded-lg border border-border text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label="Open navigation" aria-controls="mobile-navigation" aria-expanded={mobileOpen}><Menu size={19} /></button>
+        </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+function CurrentAccountSettingsLink({
+  collapsed = false,
+  email,
+  fullName,
+  mobile = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  email?: string;
+  fullName: string;
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  const active = Boolean(pathname && (pathname === "/settings" || pathname.startsWith("/settings/")));
+
+  return (
+    <AccountSettingsLink
+      collapsed={collapsed}
+      email={email}
+      fullName={fullName}
+      mobile={mobile}
+      onNavigate={onNavigate}
+      active={active}
+    />
+  );
+}
+
+function AccountSettingsLink({
+  collapsed = false,
+  email,
+  fullName,
+  mobile = false,
+  onNavigate,
+  active = false,
+}: {
+  collapsed?: boolean;
+  email?: string;
+  fullName: string;
+  mobile?: boolean;
+  onNavigate?: () => void;
+  active?: boolean;
+}) {
+  const initials = fullName.trim().slice(0, 1).toUpperCase() || "U";
+
+  return (
+    <div className={mobile ? "" : "border-t border-border/70 p-3"}>
+      <Link
+        href="/settings"
+        aria-label={`Account Settings for ${fullName}${email ? `, ${email}` : ""}`}
+        aria-current={active ? "page" : undefined}
+        onClick={onNavigate}
+        title={collapsed && !mobile ? `Account Settings: ${fullName}` : undefined}
+        className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${active ? "bg-accent/10 text-highlight hover:bg-accent/15" : "text-secondary hover:bg-card hover:text-primary"} ${collapsed && !mobile ? "justify-center" : ""}`}
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary">{initials}</span>
+        {!collapsed || mobile ? <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-primary">{fullName}</span><span className="block truncate text-xs text-secondary">{email}</span></span> : null}
+      </Link>
     </div>
   );
 }

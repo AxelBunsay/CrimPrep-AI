@@ -40,8 +40,8 @@ async function TosCoverageContent() {
 
           {!overview.available ? (
             <section className="rounded-lg border border-warning/30 bg-warning/5 p-5" role="status">
-              <h2 className="text-base font-semibold text-primary">Blueprint data is not installed</h2>
-              <p className="mt-2 text-sm text-secondary">{overview.message} PRC reference data is unavailable in this database. Continue with Custom Review.</p>
+              <h2 className="text-base font-semibold text-primary">PRC coverage is unavailable</h2>
+              <p className="mt-2 text-sm text-secondary">{overview.message} Continue with Custom Review.</p>
               <Link href="/review" className="mt-4 inline-flex h-10 items-center rounded-md bg-accent px-4 text-sm font-semibold text-primary">Continue with Custom Review</Link>
             </section>
           ) : (

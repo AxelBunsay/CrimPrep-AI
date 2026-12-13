@@ -65,7 +65,7 @@ export function ReviewStudioForm({ subjects, materials, sections, topics, tosOve
           <button type="button" aria-pressed={reviewMode === "custom"} onClick={() => setReviewMode("custom")} className={`min-h-11 rounded-md border px-3 text-sm font-semibold ${reviewMode === "custom" ? "border-accent bg-accent/15 text-primary" : "border-border text-secondary"}`}>Custom Review</button>
           <button type="button" disabled={!tosOverview?.blueprint} aria-pressed={reviewMode === "prc_tos"} onClick={() => setReviewMode("prc_tos")} className={`min-h-11 rounded-md border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${reviewMode === "prc_tos" ? "border-accent bg-accent/15 text-primary" : "border-border text-secondary"}`}>PRC TOS Review</button>
         </div>
-        {!tosOverview?.blueprint ? <p className="mt-3 text-xs text-warning">PRC TOS mode is unavailable until its reviewed database migration is applied.</p> : null}
+        {!tosOverview?.blueprint ? <p className="mt-3 text-xs text-warning">PRC TOS mode is unavailable. {tosOverview?.message ?? "Continue with Custom Review or try again later."}</p> : null}
       </section>
 
       {reviewMode === "custom" ? <CustomReviewCoverage subjects={subjects} materials={materials} sections={sections} topics={topics} builtInLessons={builtInLessons} builtInAreas={builtInAreas} builtInModules={builtInModules} approvedSmartNotes={approvedSmartNotes} /> : null}

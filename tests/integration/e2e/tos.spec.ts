@@ -151,11 +151,11 @@ test.describe("Phase 7.5 PRC TOS integration", () => {
     }
   });
 
-  test("coverage dashboard either displays official verified weights or a safe pending-migration state", async ({ page }) => {
+  test("coverage dashboard either displays official verified weights or an accurate unavailable state", async ({ page }) => {
     await login(page, ownerAEmail, ownerAPassword);
     await page.goto("/tos");
     if (!schemaReady) {
-      await expect(page.getByRole("heading", { name: "Blueprint data is not installed" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "PRC coverage is unavailable" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Continue with Custom Review" })).toBeVisible();
       return;
     }

@@ -67,6 +67,34 @@ describe("RLS verifier target guards", () => {
     expect(() => validateContainerInspection([{ ...inspection[0], NetworkSettings: { Ports: { "5432/tcp": [{ HostPort: "54322" }] } } }], target)).toThrow(/port/);
   });
 
+  it("accepts the exact isolated restore container only without published ports and on its pinned network and image", () => {
+    const isolatedTarget = {
+      container: "crimprep-restored-20261212-db-1",
+      project: "crimprep-restored-20261212",
+      image: "public.ecr.aws/supabase/postgres:17.12.0.006",
+      requireUnpublishedPorts: true,
+      network: "crimprep-restored-20261212_default",
+    };
+    const inspection = [{
+      Id: "b".repeat(64), Name: `/${isolatedTarget.container}`, Config: {
+        Image: isolatedTarget.image,
+        Labels: { "com.docker.compose.project": isolatedTarget.project },
+      },
+      State: { Running: true },
+      NetworkSettings: { Ports: { "5432/tcp": null }, Networks: { [isolatedTarget.network]: {} } },
+    }];
+    expect(validateContainerInspection(inspection, isolatedTarget).id).toBe("b".repeat(64));
+    expect(() => validateContainerInspection([{
+      ...inspection[0], NetworkSettings: { Ports: { "5432/tcp": [{ HostIp: "0.0.0.0", HostPort: "5432" }] }, Networks: { [isolatedTarget.network]: {} } },
+    }], isolatedTarget)).toThrow(/no published PostgreSQL port/);
+    expect(() => validateContainerInspection([{
+      ...inspection[0], Config: { ...inspection[0].Config, Image: "postgres:17" },
+    }], isolatedTarget)).toThrow(/image/);
+    expect(() => validateContainerInspection([{
+      ...inspection[0], NetworkSettings: { Ports: { "5432/tcp": null }, Networks: { unexpected: {} } },
+    }], isolatedTarget)).toThrow(/network/);
+  });
+
   it("rejects empty, incomplete, out-of-scope, or stale policy and migration catalogs", () => {
     const snapshot = {
       database: "postgres",
