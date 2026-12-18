@@ -93,7 +93,7 @@ test.beforeAll(async () => {
       explanation: `Synthetic software fixture ${number}. This text only exercises examination delivery and scoring and makes no academic claim.`,
       subjectId: part.id, competencyId: source.competency_id, bloomLevelId: source.bloom_id, difficulty: "unclassified", difficultyBasis: "unclassified",
       sources: [{ ...source.source, revisionDate: null, verificationStatus: "verified" }] };
-    return { origin: "synthetic", test_owner: ownerId, lesson_id: source.lesson_id, revision_id: source.revision_id, question };
+    return { origin: "synthetic", test_owner: ownerId, author_id: otherId, lesson_id: source.lesson_id, revision_id: source.revision_id, question };
   }));
 
   const inserted = await admin.from("question_quality_versions").insert(fixtures).select("id,question");

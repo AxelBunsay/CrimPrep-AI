@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { createClient, createTrustedServerClient } from "@/lib/supabase/server";
+import { resolveEligibleLessonSources } from "@/lib/learning/source-eligibility";
 
 const lessonIdSchema = z.string().uuid();
 const progressSchema = z.object({
@@ -107,13 +108,30 @@ export async function practiceLesson(lessonId: string): Promise<{ error?: string
   const trusted = createTrustedServerClient();
   if (!trusted) return { error: "Trusted practice configuration is unavailable." };
 
-  const [{ data: lesson, error: lessonError }, { data: revision }] = await Promise.all([
-    supabase.from("learning_lessons").select("id,title,knowledge_checks,source_version,status,verification_status,module_id").eq("id", parsed.data).eq("status", "published").eq("verification_status", "verified").maybeSingle(),
-    supabase.from("lesson_revisions").select("id,version,content_snapshot").eq("lesson_id", parsed.data).eq("revision_status", "published").order("version", { ascending: false }).limit(1).maybeSingle(),
-  ]);
-  if (lessonError || !lesson || !revision) return { error: "This lesson or revision is unavailable." };
-
-  const checks = Array.isArray(lesson.knowledge_checks) ? lesson.knowledge_checks as Array<Record<string, unknown>> : [];
+  const { data: lesson, error: lessonError } = await supabase.from("learning_lessons")
+    .select("id,title,source_version,status,verification_status,module_id,learning_modules!inner(status)")
+    .eq("id", parsed.data).eq("status", "published").eq("verification_status", "verified")
+    .eq("learning_modules.status", "published").maybeSingle();
+  if (lessonError || !lesson) return { error: "This lesson or revision is unavailable." };
+  const { data: revisions, error: revisionsError } = await supabase.from("lesson_revisions")
+    .select("id,lesson_id,version,revision_status,content_snapshot")
+    .eq("lesson_id", lesson.id).eq("version", lesson.source_version).eq("revision_status", "published");
+  const resolved = !revisionsError && revisions
+    ? resolveEligibleLessonSources([{
+      lessonId: lesson.id, moduleId: lesson.module_id, status: lesson.status,
+      verificationStatus: lesson.verification_status,
+      moduleStatus: (lesson.learning_modules as unknown as { status: string }).status,
+      sourceVersion: lesson.source_version,
+    }], revisions.map((revision) => ({
+      id: revision.id, lessonId: revision.lesson_id, version: revision.version, revisionStatus: revision.revision_status,
+    })), [lesson.id])
+    : null;
+  const current = resolved?.[0];
+  const revision = revisions?.find((candidate) => candidate.id === current?.revision.id);
+  const snapshot = revision?.content_snapshot as Record<string, unknown> | undefined;
+  const checks = Array.isArray(snapshot?.knowledge_checks) ? snapshot.knowledge_checks as Array<Record<string, unknown>> : [];
+  const lessonTitle = typeof snapshot?.title === "string" ? snapshot.title : lesson.title;
+  if (!current || !revision) return { error: "This lesson or revision is unavailable." };
   if (!checks.length) return { error: "This lesson has no pre-authored knowledge checks." };
 
   const { data: coverage } = await supabase
@@ -121,11 +139,11 @@ export async function practiceLesson(lessonId: string): Promise<{ error?: string
     .select("coverage_area_id,learning_coverage_areas(title,blueprint_subject_id)")
     .eq("id", lesson.module_id)
     .maybeSingle();
-  const coverageTitle = (coverage?.learning_coverage_areas as unknown as { title?: string } | null)?.title ?? lesson.title;
+  const coverageTitle = (coverage?.learning_coverage_areas as unknown as { title?: string } | null)?.title ?? lessonTitle;
 
   const { data: session, error: sessionError } = await trusted.from("review_sessions").insert({
     owner_id: user.id,
-    title: `Practice: ${lesson.title}`,
+    title: `Practice: ${lessonTitle}`,
     status: "saved",
     format: "quiz",
     objective_types: [...new Set(checks.map((check) => String(check.type)).filter(Boolean))],
@@ -142,7 +160,7 @@ export async function practiceLesson(lessonId: string): Promise<{ error?: string
 
   const sourceSnapshot = {
     lesson_id: lesson.id,
-    lesson_title: lesson.title,
+    lesson_title: lessonTitle,
     revision_id: revision.id,
     revision_version: revision.version,
     source_version: lesson.source_version,

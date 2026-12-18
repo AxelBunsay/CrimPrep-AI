@@ -23,13 +23,13 @@ test("review workflow, publication isolation, concurrency and preserved exam rev
   for(const [index,subject] of subjects!.entries()){
    const base=await admin.from("question_quality_versions").select("lesson_id,revision_id,question").eq("origin","legacy").eq("question->>subjectId",subject.id).eq("state","requires_academic_review").limit(1).single();expect(base.error).toBeNull();
    const question={...base.data!.question,type:"multiple_choice",prompt:`Synthetic ${tag} section ${index+1}: which fixture label is designated for this software test?`,options:[`Label ${index+1}`,"Other label"],answer:`Label ${index+1}`,explanation:"This is an isolated software fixture. The designated label tests scoring and is not an academic examination claim.",difficulty:"unclassified",difficultyBasis:"unclassified"};
-   const made=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],lesson_id:base.data!.lesson_id,revision_id:base.data!.revision_id,question}).select("*").single();expect(made.error).toBeNull();candidates.push(made.data!);
+   const made=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],author_id:ids[1],lesson_id:base.data!.lesson_id,revision_id:base.data!.revision_id,question}).select("*").single();expect(made.error).toBeNull();candidates.push(made.data!);
   }
   const first=candidates[0];
   expect((await ordinary.from("question_quality_versions").update({state:"published"}).eq("id",first.id)).error).not.toBeNull();
   expect((await ordinary.rpc("transition_question_quality",{p_id:first.id,p_expected:0,p_action:"approve",p_actor:ids[0],p_note:note,p_checklist:checklist})).error).not.toBeNull();
   expect((await admin.from("mock_exam_question_bank").select("id").eq("test_owner",ids[0])).data).toEqual([]);
-  const invalid=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],lesson_id:first.lesson_id,revision_id:first.revision_id,question:{...first.question,prompt:`Malformed fixture ${tag}: which absent option should fail validation?`,answer:"Missing option",sources:[]}}).select("*").single();expect(invalid.error).toBeNull();
+  const invalid=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],author_id:ids[1],lesson_id:first.lesson_id,revision_id:first.revision_id,question:{...first.question,prompt:`Malformed fixture ${tag}: which absent option should fail validation?`,answer:"Missing option",sources:[]}}).select("*").single();expect(invalid.error).toBeNull();
   const bad=await admin.rpc("transition_question_quality",{p_id:invalid.data!.id,p_expected:0,p_action:"validate",p_report:validateQualityQuestion(invalid.data!.question)});expect(bad.error).toBeNull();expect(bad.data.state).toBe("validation_failed");
   expect((await admin.rpc("transition_question_quality",{p_id:invalid.data!.id,p_expected:2,p_action:"approve",p_actor:ids[0],p_note:note,p_checklist:checklist})).error).not.toBeNull();
   await page.goto("/login");await page.getByLabel("Email address").fill(email);await page.getByLabel("Password",{exact:true}).fill(password);await page.getByRole("button",{name:"Sign in",exact:true}).click();await page.waitForURL(/dashboard/);
@@ -44,7 +44,7 @@ test("review workflow, publication isolation, concurrency and preserved exam rev
    expect(race.filter(r=>r.data?.ok)).toHaveLength(1);expect(race.filter(r=>r.data?.error==="stale_review")).toHaveLength(1);
   }
   // An exact identity cannot be published twice even if a caller bypasses advisory warnings.
-  const duplicate=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],lesson_id:first.lesson_id,revision_id:first.revision_id,question:first.question}).select("id").single();expect(duplicate.error).toBeNull();
+  const duplicate=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],author_id:ids[1],lesson_id:first.lesson_id,revision_id:first.revision_id,question:first.question}).select("id").single();expect(duplicate.error).toBeNull();
   expect((await admin.rpc("transition_question_quality",{p_id:duplicate.data!.id,p_expected:0,p_action:"validate",p_actor:ids[0],p_report:validateQualityQuestion(first.question)})).data.ok).toBe(true);
   expect((await admin.rpc("transition_question_quality",{p_id:duplicate.data!.id,p_expected:2,p_action:"approve",p_actor:ids[0],p_note:note,p_checklist:checklist})).data.ok).toBe(true);
   expect((await admin.rpc("transition_question_quality",{p_id:duplicate.data!.id,p_expected:3,p_action:"publish",p_actor:ids[0],p_note:note})).error).not.toBeNull();
@@ -53,7 +53,7 @@ test("review workflow, publication isolation, concurrency and preserved exam rev
   const wide=(s:string)=>s.replace(/[A-Za-z0-9]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0));
   const raceIds:string[]=[];
   for(const question of [raceBase,{...raceBase,prompt:wide(raceBase.prompt),options:raceBase.options.map(wide),answer:wide(raceBase.answer)}]){
-   const q=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],lesson_id:first.lesson_id,revision_id:first.revision_id,question}).select("id").single();expect(q.error).toBeNull();raceIds.push(q.data!.id);
+   const q=await admin.from("question_quality_versions").insert({origin:"synthetic",test_owner:ids[0],author_id:ids[1],lesson_id:first.lesson_id,revision_id:first.revision_id,question}).select("id").single();expect(q.error).toBeNull();raceIds.push(q.data!.id);
    expect((await admin.rpc("transition_question_quality",{p_id:q.data!.id,p_expected:0,p_action:"validate",p_actor:ids[0],p_report:validateQualityQuestion(question)})).error).toBeNull();
    expect((await admin.rpc("transition_question_quality",{p_id:q.data!.id,p_expected:2,p_action:"approve",p_actor:ids[0],p_note:note,p_checklist:checklist})).error).toBeNull();
   }

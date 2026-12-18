@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAuthenticatedUser } from "@/lib/auth/get-user";
 import { createClient } from "@/lib/supabase/server";
+import { resolveEligibleLessonSources } from "@/lib/learning/source-eligibility";
 
 const deckIdSchema = z.string().uuid();
 const cardIdSchema = z.string().uuid();
@@ -13,11 +14,19 @@ export async function createLessonFlashcardDeck(lessonId: string) {
   if (!parsed.success) return { error:"Invalid lesson." };
   const ctx=await context();
   if(!ctx)return {error:"Sign in before creating flashcards."};
-  const {data:lesson}=await ctx.supabase.from("learning_lessons").select("id,title,knowledge_checks").eq("id",parsed.data).eq("status","published").eq("verification_status","verified").maybeSingle();
+  const {data:lesson}=await ctx.supabase.from("learning_lessons").select("id,title,source_version,status,verification_status,module_id,learning_modules!inner(status)").eq("id",parsed.data).eq("status","published").eq("verification_status","verified").eq("learning_modules.status","published").maybeSingle();
   if(!lesson)return {error:"This lesson is unavailable."};
-  const { data: revision } = await ctx.supabase.from("lesson_revisions").select("id").eq("lesson_id",lesson.id).eq("revision_status","published").order("version",{ascending:false}).limit(1).maybeSingle();
-  const checks=Array.isArray(lesson.knowledge_checks)?lesson.knowledge_checks as Array<Record<string,unknown>>:[];
-  const {data:deck,error}=await ctx.supabase.from("flashcard_decks").insert({owner_id:ctx.user.id,title:`Lesson: ${lesson.title}`,source_type:"lesson"}).select("id").single();
+  const { data: revisions } = await ctx.supabase.from("lesson_revisions").select("id,lesson_id,version,revision_status,content_snapshot").eq("lesson_id",lesson.id).eq("version",lesson.source_version).eq("revision_status","published");
+  const resolved = revisions ? resolveEligibleLessonSources([{
+    lessonId:lesson.id,moduleId:lesson.module_id,status:lesson.status,verificationStatus:lesson.verification_status,
+    moduleStatus:(lesson.learning_modules as unknown as {status:string}).status,sourceVersion:lesson.source_version,
+  }],revisions.map((revision)=>({id:revision.id,lessonId:revision.lesson_id,version:revision.version,revisionStatus:revision.revision_status})),[lesson.id]) : null;
+  const revision=resolved?.[0]?.revision;
+  const snapshot=revisions?.find((row)=>row.id===revision?.id)?.content_snapshot as Record<string,unknown>|undefined;
+  const checks=Array.isArray(snapshot?.knowledge_checks)?snapshot.knowledge_checks as Array<Record<string,unknown>>:[];
+  if(!revision)return {error:"This lesson is unavailable."};
+  const lessonTitle=typeof snapshot?.title==="string"?snapshot.title:lesson.title;
+  const {data:deck,error}=await ctx.supabase.from("flashcard_decks").insert({owner_id:ctx.user.id,title:`Lesson: ${lessonTitle}`,source_type:"lesson"}).select("id").single();
   if(error||!deck)return {error:"Could not create the lesson deck."};
   for(const [index,check] of checks.entries()){
     await ctx.supabase.from("flashcards").insert({

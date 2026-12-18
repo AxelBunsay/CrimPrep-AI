@@ -29,9 +29,23 @@ const EXPECTED_MIGRATIONS = readdirSync(MIGRATION_DIRECTORY)
     return match[1];
   });
 const SORTED_EXPECTED_MIGRATIONS = sortMigrationVersions(EXPECTED_MIGRATIONS);
+const COMMITTED_MIGRATION_FILES = execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD", "--", "supabase/migrations"], {
+  cwd: ROOT,
+  encoding: "utf8",
+}).trim().split(/\r?\n/).filter((file) => file.endsWith(".sql"));
+const COMMITTED_MIGRATION_VERSIONS = sortMigrationVersions(COMMITTED_MIGRATION_FILES.map((file) => {
+  const match = /(?:^|\/)(\d+)_/.exec(file);
+  if (!match) throw new Error(`Committed migration filename has no numeric version: ${basename(file)}`);
+  return match[1];
+}));
+const ADDITIVE_MIGRATION_VERSION = "202612180001";
 
-if (SORTED_EXPECTED_MIGRATIONS.length !== 48 || new Set(SORTED_EXPECTED_MIGRATIONS).size !== SORTED_EXPECTED_MIGRATIONS.length) {
-  throw new Error("Repository migration baseline is not the expected unique 48-version set.");
+const newMigrationVersions = SORTED_EXPECTED_MIGRATIONS.filter((version) => !COMMITTED_MIGRATION_VERSIONS.includes(version));
+if (COMMITTED_MIGRATION_VERSIONS.length !== 48 || new Set(COMMITTED_MIGRATION_VERSIONS).size !== COMMITTED_MIGRATION_VERSIONS.length ||
+    SORTED_EXPECTED_MIGRATIONS.length !== 49 || new Set(SORTED_EXPECTED_MIGRATIONS).size !== SORTED_EXPECTED_MIGRATIONS.length ||
+    newMigrationVersions.length !== 1 || newMigrationVersions[0] !== ADDITIVE_MIGRATION_VERSION ||
+    COMMITTED_MIGRATION_VERSIONS.some((version) => !SORTED_EXPECTED_MIGRATIONS.includes(version))) {
+  throw new Error("Repository migration set must preserve the committed 48-version history and add only the academic hardening migration.");
 }
 
 const QUERY = `

@@ -15,6 +15,7 @@ import { AiProviderError } from "@/lib/ai/provider-adapters";
 import { toPublicObjectivePayload, toPublicEssayPayload } from "@/lib/ai/public-payload";
 import { validateCoverage } from "@/lib/ai/coverage";
 import { isPhase7MockGenerationAllowed } from "@/lib/ai/test-mock-gate";
+import { resolveEligibleLessonSources } from "@/lib/learning/source-eligibility";
 
 export type WorkspaceActionState = { error?: string; fieldErrors?: Record<string, string[]> } | undefined;
 
@@ -541,16 +542,17 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   const { data: ownedTopics } = await context.supabase.from("topics").select("id,subject_id").eq("owner_id", context.user.id);
 
   const hasBuiltInSelection = Boolean(parsed.data.builtInLessonIds?.length || parsed.data.builtInCoverageIds?.length || parsed.data.builtInModuleIds?.length || parsed.data.smartNoteIds?.length);
-  const coverage = hasBuiltInSelection
-    ? { ok: true as const, selectedMaterials: [], selectedSections: [], selectedTopics: [] }
-    : validateCoverage({
-    subjectIds: parsed.data.subjectIds,
-    materialIds: parsed.data.materialIds ?? [],
-    sectionIds: parsed.data.sectionIds ?? [],
-    topicIds: parsed.data.topicIds ?? [],
-    pdfPageStart: parsed.data.pdfPageStart,
-    pdfPageEnd: parsed.data.pdfPageEnd,
-  }, ownedSubjects ?? [], (ownedMaterials ?? []).map((item) => ({ ...item, material_type: item.material_type as "pdf" | "text" })), ownedSections ?? [], ownedTopics ?? []);
+  const hasOwnedSelection = Boolean(parsed.data.subjectIds.length || parsed.data.materialIds?.length || parsed.data.sectionIds?.length || parsed.data.topicIds?.length);
+  const coverage = hasOwnedSelection
+    ? validateCoverage({
+        subjectIds: parsed.data.subjectIds,
+        materialIds: parsed.data.materialIds ?? [],
+        sectionIds: parsed.data.sectionIds ?? [],
+        topicIds: parsed.data.topicIds ?? [],
+        pdfPageStart: parsed.data.pdfPageStart,
+        pdfPageEnd: parsed.data.pdfPageEnd,
+      }, ownedSubjects ?? [], (ownedMaterials ?? []).map((item) => ({ ...item, material_type: item.material_type as "pdf" | "text" })), ownedSections ?? [], ownedTopics ?? [])
+    : { ok: true as const, selectedMaterials: [], selectedSections: [], selectedTopics: [] };
   if (!coverage.ok) return { error: coverage.error };
 
   const selectedMaterials = coverage.selectedMaterials ?? [];
@@ -561,6 +563,83 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   if (parsed.data.materialIds?.length) coverageParts.push(`${parsed.data.materialIds.length} book(s)`);
   if (parsed.data.sectionIds?.length) coverageParts.push(`${parsed.data.sectionIds.length} chapter(s)`);
   if (parsed.data.topicIds?.length) coverageParts.push(`${parsed.data.topicIds.length} topic(s)`);
+
+  const directLessonIds = [...new Set(parsed.data.builtInLessonIds ?? [])];
+  const selectedModuleIds = [...new Set(parsed.data.builtInModuleIds ?? [])];
+  const selectedCoverageIds = [...new Set(parsed.data.builtInCoverageIds ?? [])];
+  const selectedSmartNoteIds = [...new Set(parsed.data.smartNoteIds ?? [])];
+  const [directLessonsResult, selectedModulesResult, coverageResult, notesResult] = await Promise.all([
+    directLessonIds.length
+      ? context.supabase.from("learning_lessons").select("id,title,module_id,source_version,status,verification_status").in("id", directLessonIds).eq("status", "published").eq("verification_status", "verified")
+      : Promise.resolve({ data: [] }),
+    selectedModuleIds.length
+      ? context.supabase.from("learning_modules").select("id,coverage_area_id,status").in("id", selectedModuleIds).eq("status", "published")
+      : Promise.resolve({ data: [] }),
+    selectedCoverageIds.length
+      ? context.supabase.from("learning_coverage_areas").select("id,verification_status").in("id", selectedCoverageIds).eq("verification_status", "verified")
+      : Promise.resolve({ data: [] }),
+    selectedSmartNoteIds.length
+      ? context.supabase.from("smart_notes").select("id,title,approved_text,status").in("id", selectedSmartNoteIds).eq("owner_id", context.user.id).eq("status", "approved")
+      : Promise.resolve({ data: [] }),
+  ]);
+  if ((directLessonsResult.data?.length ?? 0) !== directLessonIds.length ||
+      (selectedModulesResult.data?.length ?? 0) !== selectedModuleIds.length ||
+      (coverageResult.data?.length ?? 0) !== selectedCoverageIds.length ||
+      (notesResult.data?.length ?? 0) !== selectedSmartNoteIds.length) {
+    return { error: "One or more selected sources are unavailable, unauthorized, or no longer approved." };
+  }
+
+  const modulesForCoverage = selectedCoverageIds.length
+    ? await context.supabase.from("learning_modules").select("id,coverage_area_id,status").in("coverage_area_id", selectedCoverageIds).eq("status", "published")
+    : { data: [] };
+  const requestedModuleIds = new Set<string>([
+    ...selectedModuleIds,
+    ...(modulesForCoverage.data ?? []).map((row) => row.id as string),
+    ...(directLessonsResult.data ?? []).map((row) => row.module_id as string),
+  ]);
+  const sourceModules = requestedModuleIds.size
+    ? await context.supabase.from("learning_modules").select("id,coverage_area_id,status").in("id", [...requestedModuleIds]).eq("status", "published")
+    : { data: [] };
+  if ((sourceModules.data?.length ?? 0) !== requestedModuleIds.size) {
+    return { error: "One or more selected curriculum sources are unavailable, unauthorized, or no longer published." };
+  }
+  const moduleLessons = requestedModuleIds.size
+    ? await context.supabase.from("learning_lessons").select("id,title,module_id,source_version,status,verification_status").in("module_id", [...requestedModuleIds]).eq("status", "published").eq("verification_status", "verified")
+    : { data: [] };
+  const candidateLessons = new Map<string, { id: string; title: string; module_id: string; source_version: number; status: string; verification_status: string }>();
+  for (const lesson of [...(directLessonsResult.data ?? []), ...(moduleLessons.data ?? [])]) candidateLessons.set(lesson.id, lesson);
+  const candidateIds = [...candidateLessons.keys()];
+  const lessonRevisions = candidateIds.length
+    ? await context.supabase.from("lesson_revisions").select("id,lesson_id,version,revision_status").in("lesson_id", candidateIds).eq("revision_status", "published")
+    : { data: [] };
+  const eligibleSources = resolveEligibleLessonSources(
+    [...candidateLessons.values()].map((lesson) => ({
+      lessonId: lesson.id, moduleId: lesson.module_id, status: lesson.status,
+      verificationStatus: lesson.verification_status,
+      moduleStatus: (sourceModules.data ?? []).find((module) => module.id === lesson.module_id)?.status ?? "unavailable",
+      sourceVersion: lesson.source_version,
+    })),
+    (lessonRevisions.data ?? []).map((revision) => ({
+      id: revision.id, lessonId: revision.lesson_id, version: revision.version, revisionStatus: revision.revision_status,
+    })),
+    directLessonIds,
+  );
+  if (!eligibleSources || selectedModuleIds.some((id) => !eligibleSources.some(({ lesson }) => lesson.moduleId === id)) ||
+      selectedCoverageIds.some((id) => !eligibleSources.some(({ lesson }) =>
+        (modulesForCoverage.data ?? []).some((module) => module.id === lesson.moduleId && module.coverage_area_id === id)))) {
+    return { error: "One or more selected curriculum sources are unavailable, unauthorized, or no longer published." };
+  }
+  const approvedNotes = notesResult.data ?? [];
+  const approvedNoteRevisions = selectedSmartNoteIds.length
+    ? await context.supabase.from("smart_note_revisions").select("id,note_id,version,text_snapshot").in("note_id", selectedSmartNoteIds).eq("owner_id", context.user.id).eq("revision_type", "approved").order("version", { ascending: false })
+    : { data: [] };
+  const currentNoteRevision = new Map<string, { id: string; note_id: string; version: number; text_snapshot: string }>();
+  for (const revision of approvedNoteRevisions.data ?? []) {
+    if (!currentNoteRevision.has(revision.note_id)) currentNoteRevision.set(revision.note_id, revision as { id: string; note_id: string; version: number; text_snapshot: string });
+  }
+  if (selectedSmartNoteIds.some((id) => !approvedNotes.some((note) => note.id === id) || !currentNoteRevision.has(id))) {
+    return { error: "One or more selected Smart Notes are not owned, approved, or revisioned." };
+  }
 
   const { data: session, error } = await context.supabase.from("review_sessions").insert({
     owner_id: context.user.id, title: parsed.data.title, status: "draft", format: effectiveFormat,
@@ -597,56 +676,21 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
   for (const topic of selectedTopics) {
     sources.push({ owner_id: context.user.id, review_session_id: session.id, topic_id: topic.id });
   }
-  await context.supabase.from("review_session_sources").insert(sources);
+  if (sources.length) {
+    const { error: sourceInsertError } = await context.supabase.from("review_session_sources").insert(sources);
+    if (sourceInsertError) {
+      await trusted.from("review_sessions").delete().eq("id", session.id).eq("owner_id", context.user.id);
+      return { error: "Could not validate and preserve review source references." };
+    }
+  }
   if (hasBuiltInSelection) {
-    const directLessonIds = parsed.data.builtInLessonIds ?? [];
-    const moduleIds = parsed.data.builtInModuleIds ?? [];
-    const coverageIds = parsed.data.builtInCoverageIds ?? [];
-
-    const [directLessons, chapterModules, coverageModules] = await Promise.all([
-      directLessonIds.length
-        ? context.supabase.from("learning_lessons").select("id,module_id").in("id", directLessonIds).eq("status", "published").eq("verification_status", "verified")
-        : Promise.resolve({ data: [] }),
-      moduleIds.length
-        ? context.supabase.from("learning_modules").select("id").in("id", moduleIds).eq("status", "published")
-        : Promise.resolve({ data: [] }),
-      coverageIds.length
-        ? context.supabase.from("learning_modules").select("id").in("coverage_area_id", coverageIds).eq("status", "published")
-        : Promise.resolve({ data: [] }),
-    ]);
-
-    const resolvedModuleIds = new Set<string>([
-      ...(directLessons.data ?? []).map((lesson) => lesson.module_id as string),
-      ...(chapterModules.data ?? []).map((module) => module.id as string),
-      ...(coverageModules.data ?? []).map((module) => module.id as string),
-    ]);
-    const lessons = resolvedModuleIds.size
-      ? await context.supabase.from("learning_lessons").select("id,module_id").in("module_id", [...resolvedModuleIds]).eq("status", "published").eq("verification_status", "verified")
-      : { data: directLessons.data ?? [] };
-
-    const lessonIds = new Set([
-      ...directLessonIds,
-      ...(lessons.data ?? []).map((lesson) => lesson.id as string),
-    ]);
-    const lessonRevisionRows = lessonIds.size
-      ? await context.supabase.from("lesson_revisions")
-        .select("id,lesson_id,version")
-        .in("lesson_id", [...lessonIds])
-        .eq("revision_status", "published")
-        .order("version", { ascending: false })
-      : { data: [] };
-    const seenLessons = new Set<string>();
-    const provenanceRows = (lessonRevisionRows.data ?? []).flatMap((revision) => {
-      if (seenLessons.has(revision.lesson_id as string)) return [];
-      seenLessons.add(revision.lesson_id as string);
-      return [{
+  const provenanceRows = eligibleSources.map(({ lesson, revision }) => ({
         owner_id: context.user.id,
         review_session_id: session.id,
-        lesson_id: revision.lesson_id,
+        lesson_id: lesson.lessonId,
         revision_id: revision.id,
-        source_snapshot: { lesson_id: revision.lesson_id, revision_id: revision.id, revision_version: revision.version, provenance: "built-in-lesson" },
-      }];
-    });
+        source_snapshot: { lesson_id: lesson.lessonId, revision_id: revision.id, revision_version: revision.version, source_version: lesson.sourceVersion, provenance: "built-in-lesson" },
+      }));
     if (provenanceRows.length) {
       const { error: lessonSourceError } = await trusted.from("review_session_lesson_sources").insert(provenanceRows);
       if (lessonSourceError) {
@@ -656,16 +700,8 @@ export async function saveReviewDraft(_state: WorkspaceActionState, formData: Fo
     }
   }
   if (parsed.data.smartNoteIds?.length) {
-    const { data: notes } = await context.supabase.from("smart_notes")
-      .select("id,title,approved_text,status")
-      .in("id", parsed.data.smartNoteIds)
-      .eq("owner_id", context.user.id)
-      .eq("status", "approved");
-    for (const note of notes ?? []) {
-      const { data: revision } = await context.supabase.from("smart_note_revisions")
-        .select("id,version,text_snapshot")
-        .eq("note_id", note.id).eq("owner_id", context.user.id).eq("revision_type", "approved")
-        .order("version", { ascending: false }).limit(1).maybeSingle();
+    for (const note of approvedNotes) {
+      const revision = currentNoteRevision.get(note.id);
       if (!revision) continue;
       const { error: noteSourceError } = await trusted.from("review_session_smart_note_sources").insert({
         owner_id: context.user.id,
