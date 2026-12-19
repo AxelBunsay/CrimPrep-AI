@@ -112,9 +112,8 @@ function sampleBlocks(subject, path) {
     const body = lines.slice(start.index, end).map((line) => line.trimEnd()).join("\n").trim();
     const key = /\*\*(?:Key|Answer):?\*\*\s*([ABCD])\b|\*\*(?:Key|Answer):\s*([ABCD])\b/.exec(body);
     const outcome = /(?:Outcome(?:\/Bloom)?|TOS|Map(?:ping)?):?[^\n]*?\b([1-8]\.\d+)\b/i.exec(body)?.[1] ?? "";
-    const sourceText = /(?:source matrix|lesson matrix|source IDs|sources?):?\s*([^\n.]+)/i.exec(body)?.[1] ?? "";
-    const sourceIds = [...new Set([...sourceText.matchAll(/\bS\d+\b/g)].map((match) => match[0]))].join(";");
     const sourceReferenceText = body.split("\n").filter((line) => /\b(?:source|sources|citation|mapping|matrix)\b/i.test(line)).join("\n");
+    const sourceIds = [...new Set([...sourceReferenceText.replace(start.id, "").matchAll(/\bS\d+\b/g)].map((match) => match[0]))].join(";");
     const answer = key?.[1] ?? key?.[2] ?? "";
     assert(answer || /rubric|scoring guide/i.test(body), `${subject} ${start.id} lacks a key or scoring rubric`);
     return { id: start.id, line: start.index + 1, body, key: answer, outcome, sourceIds, sourceReferenceText };
