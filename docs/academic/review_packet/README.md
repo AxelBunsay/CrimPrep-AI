@@ -10,8 +10,10 @@
 | `OUTCOME_REGISTER.csv` | 146 | One numbered outcome transcription per subject, with its detailed cell vector, PRC Annex URL and source draft. These are not independent academic approvals of wording or Bloom placement. |
 | `SLOT_REGISTER.csv` | 600 | The six 100-slot allocations. `ALLOCATION_ONLY_NOT_AUTHORED` means **no actual question exists for that slot**. Criminology slots 036–050 link to 15 unapproved `ETH` draft items; they do not become published items by that link. |
 | `FORMATIVE_SAMPLE_REGISTER.csv` | 81 | Full text, draft key or rubric, outcome, cited source text, original file/line, and review status for 62 MCQ and 19 constructed-response samples. These samples are separate from the 600 allocation slots, except the explicit 15 Ethics links. |
-| `FORMATIVE_SAMPLE_TRIAGE.csv` | 81 | Per-sample structural review queue. Sixty have local source IDs; 21 cite sources directly and need exact pinpoint mapping. No key is independently validated. |
+| `FORMATIVE_SAMPLE_TRIAGE.csv` | 81 | Original structural queue. Sixty have local source IDs; the other 21 use direct citations now mapped in the companion register below. No key is independently validated. |
 | `SLOT_DEVELOPMENT_PLAN.csv` | 585 | Every allocation-only slot, exact outcome/Bloom cell, editorial priority, source gate and uncalibrated difficulty. Six candidate references remain unreviewed proposals, not filled slots. |
+| `DIRECT_SOURCE_MAP.csv` / `DIRECT_SOURCE_REVIEW.csv` | 21 each | Item-level primary citation proposals for six CLJ and 15 Ethics samples, plus original sample hashes. Conditional policies, effectivity and one pinpoint correction remain review gates. |
+| `REVIEWER_WORKSHEET.csv` | 66 | The 60 original source-ID-mapped samples and six new candidates, with full question, draft key/rubric, rationale, competency, sources, exact item/bundle hashes and blank reviewer decision fields. |
 
 All `review_status` / `reviewer_status` fields are `UNREVIEWED`, and `author_identity=UNVERIFIED`; no author, reviewer, decision, or approval date has been fabricated. Keys are **draft answer keys**. They require blind independent solving and source checks. A `RUBRIC` key indicates an open response with a scoring guide, not a single-letter answer. The `source_matrix_ids` column enumerates a lesson's available source rows; it is not proof that each row supports every linked item. `cited_source_text` preserves each sample's actual source/mapping statement for the reviewer. Empty `source_ids_in_item` means the item cites a direct legal/source name or needs a precise source-ID mapping; it must not be treated as source verified.
 
@@ -26,6 +28,8 @@ node scripts/academic/build-review-packet.mjs
 The generator reads local Markdown only, checks six subject vectors, 37 topic files, 146 distinct numbered outcomes, every 001–100 slot, exact per-outcome Bloom allocations, 81 sample blocks, draft labels, source-ID references where present, and sample key/rubric presence. It writes only the four CSV files in this directory. It does **not** connect to Supabase or change application code, learner data, approval states, or published content. To test output in another isolated directory, pass that path as the first argument and compare file hashes with the checked packet.
 
 Then run `node scripts/academic/build-development-registers.mjs` to validate the 585-slot editorial plan and 81-sample triage, and generate the two additional CSVs above. See [development sequence](../ACADEMIC_CONTENT_DEVELOPMENT_PLAN.md), [source remediation](../SOURCE_REMEDIATION_MATRIX.md) and [six new unapproved candidates](../NEW_ASSESSMENT_DRAFTS_V1.md).
+
+Run `node scripts/academic/review-workflow.mjs build` to verify the 21 direct-source rows and generate the worksheet. Run `node --test scripts/academic/review-workflow.test.mjs` and `node scripts/academic/review-workflow.mjs rehearse` for the offline version/decision and synthetic draft-boundary checks. See [review readiness and decision procedure](../ACADEMIC_REVIEW_READINESS.md). None of these commands accesses a database or records an academic approval.
 
 ## Discrepancy and qualified-review queue
 

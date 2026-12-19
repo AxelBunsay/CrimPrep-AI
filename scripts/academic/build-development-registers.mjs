@@ -85,4 +85,4 @@ assert(triage.filter((row) => row.response_format === "CONSTRUCTED_RESPONSE").le
 
 writeFileSync(join(packet, "SLOT_DEVELOPMENT_PLAN.csv"), formatCsv(plans, ["subject", "slot_id", "outcome_id", "bloom", "priority", "source_gate", "candidate_id", "candidate_status", "difficulty", "item_status", "draft_file"]), "utf8");
 writeFileSync(join(packet, "FORMATIVE_SAMPLE_TRIAGE.csv"), formatCsv(triage, ["subject", "sample_id", "outcome_id", "response_format", "structural_triage", "source_mode", "source_ids_in_item", "source_file", "source_line", "blueprint_link", "key_status", "review_status", "discrepancy_id"]), "utf8");
-console.log(JSON.stringify({ allocationOnlySlots: plans.length, unreviewedCandidates: candidates.size, triagedSamples: triage.length, sourceMappingRequired: 21 }));
+console.log(JSON.stringify({ allocationOnlySlots: plans.length, unreviewedCandidates: candidates.size, triagedSamples: triage.length, directCitationSamples: 21 }));
