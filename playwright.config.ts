@@ -11,5 +11,5 @@ export default defineConfig({
   reporter: "list",
   use: { baseURL, trace: "on-first-retry" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: { command: `npm run dev -- ${phase127Fresh ? "--webpack " : ""}-p ${appPort}`, url: baseURL, reuseExistingServer: true },
+  webServer: { command: `npm run dev -- ${phase127Fresh ? "--webpack " : ""}-p ${appPort} -H 127.0.0.1`, url: baseURL, reuseExistingServer: true },
 });
