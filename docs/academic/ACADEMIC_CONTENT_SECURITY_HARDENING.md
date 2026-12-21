@@ -1,6 +1,6 @@
 # Academic Content Security Hardening
 
-**Status: local database integration acceptance passed in an isolated disposable stack.** The additive controls below were exercised through PostgreSQL, Auth, PostgREST, private Storage, and an API-key-protected gateway. Academic approval and publication of the 37 drafts remain separate gates.
+**Status: the four integration safeguards below remain implemented and verified; current regression evidence is 307 unit tests plus isolated lesson-workflow SQL/browser acceptance.** The 37 academic drafts remain unimported and unapproved. Academic approval and publication remain separate gates.
 
 ## Scope and safety
 
@@ -93,6 +93,25 @@ The local integration checks above passed. The following remain separate release
 
 The restored learner database and its 48-version ledger remained outside this work. Its records, policies, and Storage objects were not queried or modified.
 
-## Readiness decision
+## Original hardening readiness decision (49-migration run)
 
-**GO for tested local database security behavior and development-branch source-control delivery.** The 49-migration replay, RLS inventory, SQL safeguards, Auth/API/Storage authorization, 303-test application regression baseline, and disposable-resource cleanup passed. Academic draft publication and production deployment remain separate NO-GO gates pending qualified review, real-data rehearsal, and broader release requirements. External AI remained disabled. No merge or deployment was performed.
+**GO for tested local database security behavior at that stage.** The 49-migration replay, RLS inventory, SQL safeguards, Auth/API/Storage authorization, 303-test application regression baseline, and that stage's disposable-resource cleanup passed. Academic draft publication and production deployment remained separate NO-GO gates pending qualified review, real-data rehearsal, and broader release requirements. External AI remained disabled. No merge or deployment was performed in that verification run.
+
+## Subsequent isolated verification and lesson lifecycle extension (2026-12-21)
+
+The four safeguards described above are present in the committed `202612180001_academic_content_security_hardening.sql` migration and the related application code. No reimplementation of those safeguards was necessary. A separate additive lesson-specific workflow migration, `202612200001_lesson_academic_review_workflow.sql`, is currently staged on `development`; it adds version-bound lesson submissions, independent reviewer assignment/decisions, audit events, and authorized publication. It does not import or publish any of the 37 academic drafts.
+
+The isolated local test database had the previous 49-version baseline plus the lesson workflow migration (50 ledger entries) and 103 current RLS policies. The final additive migration was reapplied from its source SQL after targeted corrections. Synthetic rollback-only tests passed for author/reviewer/publisher separation, unassigned publisher queue visibility, reviewer isolation, draft invisibility, practice/flashcard/adaptive revision eligibility, comment/timestamp attribution, immutable review events, rejection of direct writes, stale state decisions, and approval invalidation when a newer content revision exists. The existing academic-content security and import-rehearsal SQL tests also passed against this disposable database.
+
+Current application checks, reused for this continuation, are:
+
+- Vitest: **307/307 passed across 41 files**, including the 303-test baseline and four new workflow tests.
+- TypeScript: passed.
+- ESLint: passed with zero errors and the same four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`.
+- Production build: passed.
+- Browser: one authenticated synthetic author-to-publisher-to-reviewer workflow passed; seven public/authentication smoke checks passed.
+- External AI remained disabled; no learner or production database was queried or changed.
+
+**Lesson-review cleanup independently verified complete (2026-12-21).** Following operator cleanup, successful read-only Docker listings in context `desktop-linux` returned zero `crimprep-lesson-review-20261220a-*` containers (including stopped containers), zero `crimprep_lesson_review_20261220a_db` volumes, and zero `crimprep_lesson_review_20261220a_net` networks. `Test-Path` returned `False` for `%LOCALAPPDATA%\CrimPrepAI\Testing\LessonReview-20261220a`. The exact resource inventory and corrected historical guarded procedure remain in `LESSON_ACADEMIC_REVIEW_WORKFLOW.md`. This verification covers the separate `20261220a` stack; it does not rely on the earlier `20261219h` cleanup record.
+
+**Closure verdict: GO for the local implementation checkpoint and targeted development commit.** The authorized commit scope is the ten previously staged lesson-workflow files plus this report. Unrelated changes remain excluded. The recorded 307/307 tests and other acceptance evidence above are preserved without unnecessary application-test reruns; closure edits are documentation-only. No learner database was queried or changed during closure. Push, merge, deployment, and real academic publication remain outside authorization. Real academic approval and production deployment remain NO-GO gates.

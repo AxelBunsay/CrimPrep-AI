@@ -145,7 +145,7 @@ BEGIN
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
   ) THEN RAISE EXCEPTION 'Public table without RLS'; END IF;
-  IF (SELECT count(*) FROM pg_policies) <> 100 THEN
+  IF (SELECT count(*) FROM pg_policies) <> 103 THEN
     RAISE EXCEPTION 'Unexpected RLS policy count';
   END IF;
 END
