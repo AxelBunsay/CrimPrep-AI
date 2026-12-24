@@ -40,7 +40,7 @@ const HISTORICAL_MIGRATION_VERSIONS = sortMigrationVersions(HISTORICAL_MIGRATION
   if (!match) throw new Error(`Historical migration filename has no numeric version: ${basename(file)}`);
   return match[1];
 }));
-const ADDITIVE_MIGRATION_VERSIONS = ["202612180001", "202612200001"];
+const ADDITIVE_MIGRATION_VERSIONS = ["202612180001", "202612200001", "202612210001"];
 
 const newMigrationVersions = SORTED_EXPECTED_MIGRATIONS.filter((version) => !HISTORICAL_MIGRATION_VERSIONS.includes(version));
 const changedMigrationFiles = [
@@ -54,12 +54,13 @@ const changedMigrationFiles = [
   }).trim().split(/\r?\n/).filter(Boolean),
 ].sort();
 if (HISTORICAL_MIGRATION_VERSIONS.length !== 48 || new Set(HISTORICAL_MIGRATION_VERSIONS).size !== HISTORICAL_MIGRATION_VERSIONS.length ||
-    SORTED_EXPECTED_MIGRATIONS.length !== 50 || new Set(SORTED_EXPECTED_MIGRATIONS).size !== SORTED_EXPECTED_MIGRATIONS.length ||
+    SORTED_EXPECTED_MIGRATIONS.length !== 51 || new Set(SORTED_EXPECTED_MIGRATIONS).size !== SORTED_EXPECTED_MIGRATIONS.length ||
     JSON.stringify(newMigrationVersions) !== JSON.stringify(ADDITIVE_MIGRATION_VERSIONS) ||
     HISTORICAL_MIGRATION_VERSIONS.some((version) => !SORTED_EXPECTED_MIGRATIONS.includes(version)) ||
-    changedMigrationFiles.length !== 2 ||
+    changedMigrationFiles.length !== 3 ||
     !changedMigrationFiles.includes("supabase/migrations/202612180001_academic_content_security_hardening.sql") ||
-    !changedMigrationFiles.includes("supabase/migrations/202612200001_lesson_academic_review_workflow.sql")) {
+    !changedMigrationFiles.includes("supabase/migrations/202612200001_lesson_academic_review_workflow.sql") ||
+    !changedMigrationFiles.includes("supabase/migrations/202612210001_academic_import_receipts.sql")) {
   throw new Error("Repository migration set must preserve the committed 48-version history and add only the approved additive hardening migrations.");
 }
 
